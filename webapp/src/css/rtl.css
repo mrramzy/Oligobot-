@@ -1,0 +1,536 @@
+/**
+ * OLIGOBOT WebApp - RTL (Right-to-Left) Support
+ * Comprehensive RTL layout and component adjustments for Persian/Arabic/Hebrew
+ */
+
+/* ==========================================
+   Base RTL Direction
+   ========================================== */
+[dir="rtl"] {
+  direction: rtl;
+  text-align: right;
+}
+
+[dir="ltr"] {
+  direction: ltr;
+  text-align: left;
+}
+
+/* ==========================================
+   Logical Properties (Modern CSS)
+   Use these instead of physical properties
+   ========================================== */
+
+/* Margins */
+[dir="rtl"] .ms-auto { margin-inline-start: auto !important; }
+[dir="rtl"] .me-auto { margin-inline-end: auto !important; }
+[dir="ltr"] .ms-auto { margin-inline-start: auto !important; }
+[dir="ltr"] .me-auto { margin-inline-end: auto !important; }
+
+/* Padding */
+[dir="rtl"] .ps-4 { padding-inline-start: 1rem !important; }
+[dir="rtl"] .pe-4 { padding-inline-end: 1rem !important; }
+[dir="ltr"] .ps-4 { padding-inline-start: 1rem !important; }
+[dir="ltr"] .pe-4 { padding-inline-end: 1rem !important; }
+
+/* Position */
+[dir="rtl"] .start-0 { right: 0 !important; }
+[dir="rtl"] .end-0 { left: 0 !important; }
+[dir="ltr"] .start-0 { left: 0 !important; }
+[dir="ltr"] .end-0 { right: 0 !important; }
+
+/* Float */
+[dir="rtl"] .float-start { float: right !important; }
+[dir="rtl"] .float-end { float: left !important; }
+[dir="ltr"] .float-start { float: left !important; }
+[dir="ltr"] .float-end { float: right !important; }
+
+/* Text Align */
+[dir="rtl"] .text-start { text-align: right !important; }
+[dir="rtl"] .text-end { text-align: left !important; }
+[dir="ltr"] .text-start { text-align: left !important; }
+[dir="ltr"] .text-end { text-align: right !important; }
+
+/* Border Radius */
+[dir="rtl"] .rounded-start { border-top-right-radius: var(--radius-md) !important; border-bottom-right-radius: var(--radius-md) !important; }
+[dir="rtl"] .rounded-end { border-top-left-radius: var(--radius-md) !important; border-bottom-left-radius: var(--radius-md) !important; }
+[dir="ltr"] .rounded-start { border-top-left-radius: var(--radius-md) !important; border-bottom-left-radius: var(--radius-md) !important; }
+[dir="ltr"] .rounded-end { border-top-right-radius: var(--radius-md) !important; border-bottom-right-radius: var(--radius-md) !important; }
+
+/* ==========================================
+   Flexbox & Grid Direction
+   ========================================== */
+[dir="rtl"] .flex-row { flex-direction: row-reverse !important; }
+[dir="rtl"] .flex-row-reverse { flex-direction: row !important; }
+
+[dir="rtl"] .justify-start { justify-content: flex-end !important; }
+[dir="rtl"] .justify-end { justify-content: flex-start !important; }
+
+[dir="rtl"] .items-start { align-items: flex-end !important; }
+[dir="rtl"] .items-end { align-items: flex-start !important; }
+
+/* Grid */
+[dir="rtl"] .grid-flow-dense { grid-auto-flow: dense !important; }
+
+/* ==========================================
+   Component-Specific RTL Adjustments
+   ========================================== */
+
+/* Sidebar */
+[dir="rtl"] .sidebar {
+  right: 0;
+  left: auto;
+  border-left: 1px solid var(--color-border-light);
+  border-right: none;
+}
+
+[dir="ltr"] .sidebar {
+  left: 0;
+  right: auto;
+  border-right: 1px solid var(--color-border-light);
+  border-left: none;
+}
+
+[dir="rtl"] .main-content {
+  margin-right: var(--sidebar-width);
+  margin-left: 0;
+}
+
+[dir="ltr"] .main-content {
+  margin-left: var(--sidebar-width);
+  margin-right: 0;
+}
+
+[dir="rtl"] .sidebar.collapsed + .main-content {
+  margin-right: var(--sidebar-collapsed-width);
+}
+
+[dir="ltr"] .sidebar.collapsed + .main-content {
+  margin-left: var(--sidebar-collapsed-width);
+}
+
+/* Sidebar Transform */
+[dir="rtl"] .sidebar {
+  transform: translateX(100%);
+}
+
+[dir="ltr"] .sidebar {
+  transform: translateX(-100%);
+}
+
+[dir="rtl"] .sidebar.open {
+  transform: translateX(0);
+}
+
+[dir="ltr"] .sidebar.open {
+  transform: translateX(0);
+}
+
+/* References Panel */
+[dir="rtl"] .references-panel,
+[dir="rtl"] .eadl-panel {
+  left: 0;
+  right: auto;
+  border-right: 1px solid var(--color-border-light);
+  border-left: none;
+  transform: translateX(-100%);
+}
+
+[dir="ltr"] .references-panel,
+[dir="ltr"] .eadl-panel {
+  right: 0;
+  left: auto;
+  border-left: 1px solid var(--color-border-light);
+  border-right: none;
+  transform: translateX(100%);
+}
+
+[dir="rtl"] .references-panel.open,
+[dir="rtl"] .eadl-panel.open {
+  transform: translateX(0);
+}
+
+[dir="ltr"] .references-panel.open,
+[dir="ltr"] .eadl-panel.open {
+  transform: translateX(0);
+}
+
+/* Chat Header */
+[dir="rtl"] .menu-toggle {
+  margin-left: -8px;
+}
+
+[dir="ltr"] .menu-toggle {
+  margin-right: -8px;
+}
+
+/* Message Bubbles */
+[dir="rtl"] .message.user {
+  align-self: flex-end;
+  flex-direction: row-reverse;
+}
+
+[dir="ltr"] .message.user {
+  align-self: flex-end;
+  flex-direction: row;
+}
+
+[dir="rtl"] .message.assistant {
+  align-self: flex-start;
+  flex-direction: row;
+}
+
+[dir="ltr"] .message.assistant {
+  align-self: flex-start;
+  flex-direction: row-reverse;
+}
+
+[dir="rtl"] .message.user .message-bubble {
+  border-bottom-right-radius: 4px;
+  border-bottom-left-radius: var(--radius-xl);
+}
+
+[dir="ltr"] .message.user .message-bubble {
+  border-bottom-left-radius: 4px;
+  border-bottom-right-radius: var(--radius-xl);
+}
+
+[dir="rtl"] .message.assistant .message-bubble {
+  border-bottom-left-radius: 4px;
+  border-bottom-right-radius: var(--radius-xl);
+}
+
+[dir="ltr"] .message.assistant .message-bubble {
+  border-bottom-right-radius: 4px;
+  border-bottom-left-radius: var(--radius-xl);
+}
+
+[dir="rtl"] .message.user .message-meta {
+  justify-content: flex-end;
+}
+
+[dir="ltr"] .message.user .message-meta {
+  justify-content: flex-start;
+}
+
+/* Input Area */
+[dir="rtl"] #message-input {
+  direction: rtl;
+  text-align: right;
+}
+
+[dir="ltr"] #message-input {
+  direction: ltr;
+  text-align: left;
+}
+
+/* Placeholder alignment */
+[dir="rtl"] #message-input::placeholder {
+  text-align: right;
+}
+
+[dir="ltr"] #message-input::placeholder {
+  text-align: left;
+}
+
+/* Icons that need mirroring */
+[dir="rtl"] .icon-mirror {
+  transform: scaleX(-1);
+}
+
+[dir="ltr"] .icon-mirror {
+  transform: scaleX(1);
+}
+
+/* Chevron/Arrow icons */
+[dir="rtl"] .chevron-right {
+  transform: rotate(180deg);
+}
+
+[dir="ltr"] .chevron-left {
+  transform: rotate(180deg);
+}
+
+/* ==========================================
+   Form Elements RTL
+   ========================================== */
+
+[dir="rtl"] .form-select {
+  background-position: left 12px center;
+  padding-left: 40px;
+  padding-right: 14px;
+}
+
+[dir="ltr"] .form-select {
+  background-position: right 12px center;
+  padding-right: 40px;
+  padding-left: 14px;
+}
+
+/* Input with icon */
+[dir="rtl"] .input-with-icon .input-icon {
+  right: 12px;
+  left: auto;
+}
+
+[dir="ltr"] .input-with-icon .input-icon {
+  left: 12px;
+  right: auto;
+}
+
+[dir="rtl"] .input-with-icon input {
+  padding-right: 40px;
+  padding-left: 14px;
+}
+
+[dir="ltr"] .input-with-icon input {
+  padding-left: 40px;
+  padding-right: 14px;
+}
+
+/* ==========================================
+   Modal & Dialog RTL
+   ========================================== */
+[dir="rtl"] .modal-footer {
+  justify-content: flex-start;
+}
+
+[dir="ltr"] .modal-footer {
+  justify-content: flex-end;
+}
+
+/* ==========================================
+   Toast RTL
+   ========================================== */
+[dir="rtl"] .toast-container {
+  left: 20px;
+  right: auto;
+}
+
+[dir="ltr"] .toast-container {
+  right: 20px;
+  left: auto;
+}
+
+[dir="rtl"] .toast {
+  direction: rtl;
+  text-align: right;
+}
+
+[dir="ltr"] .toast {
+  direction: ltr;
+  text-align: left;
+}
+
+/* ==========================================
+   Dropdown/Popover RTL
+   ========================================== */
+[dir="rtl"] .dropdown-menu {
+  right: 0;
+  left: auto;
+}
+
+[dir="ltr"] .dropdown-menu {
+  left: 0;
+  right: auto;
+}
+
+/* ==========================================
+   Table RTL
+   ========================================== */
+[dir="rtl"] table {
+  direction: rtl;
+}
+
+[dir="rtl"] th,
+[dir="rtl"] td {
+  text-align: right;
+}
+
+[dir="ltr"] th,
+[dir="ltr"] td {
+  text-align: left;
+}
+
+/* ==========================================
+   List RTL
+   ========================================== */
+[dir="rtl"] ul,
+[dir="rtl"] ol {
+  padding-right: 1.5rem;
+  padding-left: 0;
+}
+
+[dir="ltr"] ul,
+[dir="ltr"] ol {
+  padding-left: 1.5rem;
+  padding-right: 0;
+}
+
+/* ==========================================
+   Number Formatting (Persian/Arabic digits)
+   ========================================== */
+.persian-numbers {
+  font-family: 'Vazirmatn', system-ui;
+  font-feature-settings: 'lnum' 1;
+}
+
+[dir="rtl"] .persian-numbers {
+  /* Browser will use Persian digits if font supports */
+}
+
+/* Force Arabic-Indic digits */
+.arabic-indic {
+  font-variant-numeric: diagonal-fractions;
+}
+
+/* ==========================================
+   Animation Direction RTL
+   ========================================== */
+[dir="rtl"] @keyframes slideInRight {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+
+[dir="ltr"] @keyframes slideInRight {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+[dir="rtl"] @keyframes slideOutRight {
+  from { transform: translateX(0); }
+  to { transform: translateX(-100%); }
+}
+
+[dir="ltr"] @keyframes slideOutRight {
+  from { transform: translateX(0); }
+  to { transform: translateX(100%); }
+}
+
+[dir="rtl"] .animate-slide-in-right {
+  animation: slideInRight var(--transition-normal) ease-out;
+}
+
+[dir="rtl"] .animate-slide-out-right {
+  animation: slideOutRight var(--transition-normal) ease-in;
+}
+
+/* Toast animations */
+[dir="rtl"] @keyframes toastIn {
+  from { opacity: 0; transform: translateX(-100%); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+[dir="ltr"] @keyframes toastIn {
+  from { opacity: 0; transform: translateX(100%); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+[dir="rtl"] @keyframes toastOut {
+  to { opacity: 0; transform: translateX(-100%); }
+}
+
+[dir="ltr"] @keyframes toastOut {
+  to { opacity: 0; transform: translateX(100%); }
+}
+
+/* ==========================================
+   Scrollbar RTL
+   ========================================== */
+[dir="rtl"] ::-webkit-scrollbar {
+  /* Scrollbar stays on left in RTL */
+}
+
+[dir="rtl"] ::-webkit-scrollbar-thumb {
+  /* No change needed */
+}
+
+/* ==========================================
+   Print RTL
+   ========================================== */
+@media print {
+  [dir="rtl"] .message.user .message-bubble {
+    border-radius: var(--radius-xl) !important;
+  }
+  [dir="rtl"] .message.assistant .message-bubble {
+    border-radius: var(--radius-xl) !important;
+  }
+}
+
+/* ==========================================
+   Utility Classes for RTL
+   ========================================== */
+.rtl-only { display: none !important; }
+.ltr-only { display: none !important; }
+
+[dir="rtl"] .rtl-only { display: inherit !important; }
+[dir="ltr"] .ltr-only { display: inherit !important; }
+
+[dir="rtl"] .ltr-only { display: none !important; }
+[dir="ltr"] .rtl-only { display: none !important; }
+
+/* Flip horizontally for RTL */
+[dir="rtl"] .flip-horizontal {
+  transform: scaleX(-1);
+}
+
+/* Don't flip these elements */
+[dir="rtl"] .no-flip,
+[dir="rtl"] .no-flip *,
+[dir="ltr"] .no-flip,
+[dir="ltr"] .no-flip * {
+  transform: none !important;
+}
+
+/* ==========================================
+   Persian/Arabic Typography Adjustments
+   ========================================== */
+[dir="rtl"] body {
+  font-family: 'Vazirmatn', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.7;
+  text-justify: inter-word;
+}
+
+/* Improve Persian text rendering */
+[dir="rtl"] .persian-text {
+  font-feature-settings: 'cv02' 1, 'cv03' 1, 'cv04' 1, 'cv05' 1, 'cv06' 1, 'cv07' 1, 'cv08' 1, 'cv09' 1, 'cv10' 1;
+  text-rendering: optimizeLegibility;
+}
+
+/* Kashida justification for Arabic */
+[dir="rtl"] .arabic-justified {
+  text-align: justify;
+  text-justify: kashida;
+}
+
+/* ==========================================
+   Input Method Editor (IME) Support
+   ========================================== */
+[dir="rtl"] input,
+[dir="rtl"] textarea {
+  ime-mode: auto;
+}
+
+/* ==========================================
+   Focus Ring RTL Offset
+   ========================================== */
+[dir="rtl"] :focus-visible {
+  outline-offset: 2px;
+}
+
+/* ==========================================
+   Media Queries for RTL
+   ========================================== */
+@media (max-width: 767px) {
+  [dir="rtl"] .main-content {
+    margin-right: 0;
+  }
+  [dir="ltr"] .main-content {
+    margin-left: 0;
+  }
+}
+
+/* ==========================================
+   Legacy Browser Support (IE11 fallback)
+   ========================================== */
+/* Not needed for modern Telegram WebApp */

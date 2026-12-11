@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0ea5e9">
+  <title>آفلاین - OLIGOBOT</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Vazirmatn', sans-serif;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #f1f5f9;
+      padding: 20px;
+    }
+    .container {
+      text-align: center;
+      max-width: 400px;
+      padding: 40px 20px;
+    }
+    .icon {
+      width: 100px;
+      height: 100px;
+      margin: 0 auto 24px;
+      background: linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%);
+      border-radius: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 48px;
+    }
+    h1 { font-size: 28px; font-weight: 700; margin-bottom: 12px; }
+    p { color: #94a3b8; line-height: 1.6; margin-bottom: 24px; }
+    .features {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin: 24px 0;
+      text-align: right;
+    }
+    .feature {
+      background: rgba(148, 163, 184, 0.1);
+      padding: 12px;
+      border-radius: 12px;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+    .feature::before { content: '✓'; color: #22c55e; font-weight: bold; }
+    button {
+      background: linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%);
+      border: none;
+      color: white;
+      padding: 14px 32px;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    button:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(14, 165, 233, 0.4); }
+    button:active { transform: translateY(0); }
+    .retry-btn { margin-top: 16px; }
+    .version { margin-top: 24px; font-size: 12px; color: #64748b; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+    .loading { animation: pulse 1.5s infinite; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="icon">🧬</div>
+    <h1>شما آفلاین هستید</h1>
+    <p>اتصال اینترنت برقرار نیست. OLIGOBOT در حالت آفلاین کار می‌کند و درخواست‌های شما در صف قرار می‌گیرند تا با برقراری اتصال ارسال شوند.</p>
+
+    <div class="features">
+      <div class="feature">مشاهده تاریخچه</div>
+      <div class="feature">موضوعات ذخیره‌شده</div>
+      <div class="feature">پروفایل و اشتراک</div>
+      <div class="feature">تنظیمات</div>
+    </div>
+
+    <button class="retry-btn" onclick="retryConnection()">تلاش مجدد برای اتصال</button>
+    <div class="version">OLIGOBOT WebApp PWA v1.0.0</div>
+  </div>
+
+  <script>
+    async function retryConnection() {
+      const btn = document.querySelector('.retry-btn');
+      btn.textContent = 'در حال بررسی...';
+      btn.classList.add('loading');
+      btn.disabled = true;
+
+      try {
+        const response = await fetch('/', { method: 'HEAD', cache: 'no-cache' });
+        if (response.ok) {
+          window.location.reload();
+        } else {
+          throw new Error('Network not ready');
+        }
+      } catch (err) {
+        setTimeout(() => {
+          btn.textContent = 'تلاش مجدد برای اتصال';
+          btn.classList.remove('loading');
+          btn.disabled = false;
+        }, 2000);
+      }
+    }
+
+    // Auto-retry every 30 seconds
+    setInterval(retryConnection, 30000);
+
+    // Listen for online event
+    window.addEventListener('online', () => {
+      window.location.reload();
+    });
+
+    // Register service worker if not already
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.ready.then((reg) => {
+        console.log('SW ready for offline support');
+      });
+    }
+  </script>
+</body>
+</html>

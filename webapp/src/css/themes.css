@@ -1,0 +1,433 @@
+/**
+ * OLIGOBOT WebApp - Theme System
+ * CSS Variables for theming with support for light/dark/high-contrast
+ * Tenant-specific branding support
+ */
+
+/* ==========================================
+   Theme Definitions
+   ========================================== */
+
+/* Light Theme (Default) */
+[data-theme="light"] {
+  --color-primary: #0ea5e9;
+  --color-primary-hover: #0284c7;
+  --color-primary-light: #e0f2fe;
+  --color-secondary: #6366f1;
+  --color-secondary-hover: #4f46e5;
+  --color-accent: #f59e0b;
+  --color-success: #22c55e;
+  --color-warning: #f59e0b;
+  --color-error: #ef4444;
+  --color-info: #0ea5e9;
+
+  --color-bg-primary: #ffffff;
+  --color-bg-secondary: #f8fafc;
+  --color-bg-tertiary: #f1f5f9;
+  --color-bg-hover: #e2e8f0;
+  --color-bg-active: #cbd5e1;
+
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #334155;
+  --color-text-tertiary: #64748b;
+  --color-text-inverse: #ffffff;
+  --color-text-muted: #94a3b8;
+
+  --color-border-light: #e2e8f0;
+  --color-border-medium: #cbd5e1;
+  --color-border-focus: #0ea5e9;
+
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+}
+
+/* Dark Theme */
+[data-theme="dark"] {
+  --color-primary: #38bdf8;
+  --color-primary-hover: #0ea5e9;
+  --color-primary-light: #0c4a6e;
+  --color-secondary: #818cf8;
+  --color-secondary-hover: #6366f1;
+  --color-accent: #fbbf24;
+  --color-success: #4ade80;
+  --color-warning: #fbbf24;
+  --color-error: #f87171;
+  --color-info: #38bdf8;
+
+  --color-bg-primary: #0f172a;
+  --color-bg-secondary: #1e293b;
+  --color-bg-tertiary: #334155;
+  --color-bg-hover: #475569;
+  --color-bg-active: #64748b;
+
+  --color-text-primary: #f8fafc;
+  --color-text-secondary: #e2e8f0;
+  --color-text-tertiary: #94a3b8;
+  --color-text-inverse: #0f172a;
+  --color-text-muted: #64748b;
+
+  --color-border-light: #334155;
+  --color-border-medium: #475569;
+  --color-border-focus: #38bdf8;
+
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.3);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.4), 0 2px 4px -2px rgb(0 0 0 / 0.3);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.4), 0 4px 6px -4px rgb(0 0 0 / 0.3);
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.4), 0 8px 10px -6px rgb(0 0 0 / 0.3);
+}
+
+/* High Contrast Theme (Accessibility) */
+[data-theme="high-contrast"] {
+  --color-primary: #00d4ff;
+  --color-primary-hover: #00b8e6;
+  --color-primary-light: #003d4d;
+  --color-secondary: #ffd600;
+  --color-secondary-hover: #ffcc00;
+  --color-accent: #ff6d00;
+  --color-success: #00e676;
+  --color-warning: #ffd600;
+  --color-error: #ff1744;
+  --color-info: #00d4ff;
+
+  --color-bg-primary: #000000;
+  --color-bg-secondary: #1a1a1a;
+  --color-bg-tertiary: #333333;
+  --color-bg-hover: #444444;
+  --color-bg-active: #555555;
+
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #e0e0e0;
+  --color-text-tertiary: #b0b0b0;
+  --color-text-inverse: #000000;
+  --color-text-muted: #888888;
+
+  --color-border-light: #444444;
+  --color-border-medium: #666666;
+  --color-border-focus: #00d4ff;
+
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.5);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.6), 0 2px 4px -2px rgb(0 0 0 / 0.5);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.6), 0 4px 6px -4px rgb(0 0 0 / 0.5);
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.6), 0 8px 10px -6px rgb(0 0 0 / 0.5);
+}
+
+/* Sepia Theme (Reading comfort) */
+[data-theme="sepia"] {
+  --color-primary: #8b6914;
+  --color-primary-hover: #6b4f0f;
+  --color-primary-light: #fdf6e3;
+  --color-secondary: #6b4f0f;
+  --color-secondary-hover: #5a3f0c;
+  --color-accent: #b58900;
+  --color-success: #859900;
+  --color-warning: #b58900;
+  --color-error: #dc322f;
+  --color-info: #268bd2;
+
+  --color-bg-primary: #fdf6e3;
+  --color-bg-secondary: #eee8d5;
+  --color-bg-tertiary: #e8e0c8;
+  --color-bg-hover: #dcd4b8;
+  --color-bg-active: #c8bca8;
+
+  --color-text-primary: #586e75;
+  --color-text-secondary: #657b83;
+  --color-text-tertiary: #839496;
+  --color-text-inverse: #fdf6e3;
+  --color-text-muted: #93a1a1;
+
+  --color-border-light: #dcd4b8;
+  --color-border-medium: #c8bca8;
+  --color-border-focus: #8b6914;
+
+  --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
+}
+
+/* ==========================================
+   Tenant Branding Variables
+   Override via inline styles or CSS custom properties
+   ========================================== */
+
+:root {
+  /* Default tenant branding (OLIGOBOT) */
+  --brand-primary: #0ea5e9;
+  --brand-secondary: #6366f1;
+  --brand-accent: #f59e0b;
+  --brand-logo: url('/icons/icon-192.png');
+  --brand-name: 'OLIGOBOT';
+  --brand-tagline: 'Medical RAG Assistant';
+
+  /* Tenant-specific overrides (set via JavaScript) */
+  /* --brand-primary: #tenant-color; */
+  /* --brand-secondary: #tenant-color; */
+  /* --brand-logo: url('/tenant/logo.png'); */
+  /* --brand-name: 'Tenant Name'; */
+}
+
+/* Apply brand colors to primary elements */
+[data-theme] {
+  --color-primary: var(--brand-primary);
+  --color-primary-hover: color-mix(in srgb, var(--brand-primary) 80%, black);
+  --color-primary-light: color-mix(in srgb, var(--brand-primary) 15%, white);
+  --color-secondary: var(--brand-secondary);
+  --color-accent: var(--brand-accent);
+}
+
+[data-theme="dark"] {
+  --color-primary-light: color-mix(in srgb, var(--brand-primary) 20%, #0f172a);
+}
+
+/* ==========================================
+   Theme Transition
+   ========================================== */
+* {
+  transition: background-color var(--transition-normal),
+              border-color var(--transition-normal),
+              color var(--transition-normal),
+              box-shadow var(--transition-normal);
+}
+
+/* Disable transitions during theme switch to prevent flash */
+.theme-switching *,
+.theme-switching *::before,
+.theme-switching *::after {
+  transition: none !important;
+}
+
+/* ==========================================
+   System Preference Detection
+   ========================================== */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    /* Default to dark if no explicit theme set */
+    /* This is handled by JS on load */
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root:not([data-theme="high-contrast"]) {
+    /* Could auto-enable high contrast */
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ==========================================
+   Theme Toggle Button Styles
+   ========================================== */
+.theme-toggle {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border: none;
+  background: var(--color-bg-tertiary);
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.theme-toggle:hover {
+  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+}
+
+.theme-toggle svg {
+  width: 22px;
+  height: 22px;
+  stroke-width: 2;
+}
+
+.theme-toggle .sun-icon {
+  display: none;
+}
+
+.theme-toggle .moon-icon {
+  display: block;
+}
+
+[data-theme="dark"] .theme-toggle .sun-icon {
+  display: block;
+}
+
+[data-theme="dark"] .theme-toggle .moon-icon {
+  display: none;
+}
+
+[data-theme="high-contrast"] .theme-toggle .sun-icon {
+  display: block;
+}
+
+[data-theme="high-contrast"] .theme-toggle .moon-icon {
+  display: none;
+}
+
+[data-theme="sepia"] .theme-toggle .sun-icon {
+  display: block;
+}
+
+[data-theme="sepia"] .theme-toggle .moon-icon {
+  display: none;
+}
+
+/* ==========================================
+   Theme Selector Dropdown
+   ========================================== */
+.theme-selector {
+  position: relative;
+}
+
+.theme-selector-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 180px;
+  background: var(--color-bg-primary);
+  border: 1px solid var(--color-border-light);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xl);
+  padding: 8px;
+  z-index: var(--z-dropdown);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-8px);
+  transition: opacity var(--transition-fast), visibility var(--transition-fast), transform var(--transition-fast);
+}
+
+.theme-selector.open .theme-selector-menu {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.theme-option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-md);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-text-primary);
+  cursor: pointer;
+  text-align: right;
+  transition: background var(--transition-fast);
+}
+
+.theme-option:hover {
+  background: var(--color-bg-tertiary);
+}
+
+.theme-option.active {
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+}
+
+.theme-option-icon {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.theme-option[data-theme="light"] .theme-option-icon {
+  background: #f8fafc;
+  color: #0ea5e9;
+  border: 1px solid #e2e8f0;
+}
+
+.theme-option[data-theme="dark"] .theme-option-icon {
+  background: #1e293b;
+  color: #38bdf8;
+  border: 1px solid #334155;
+}
+
+.theme-option[data-theme="high-contrast"] .theme-option-icon {
+  background: #000;
+  color: #00d4ff;
+  border: 1px solid #444;
+}
+
+.theme-option[data-theme="sepia"] .theme-option-icon {
+  background: #fdf6e3;
+  color: #8b6914;
+  border: 1px solid #dcd4b8;
+}
+
+/* ==========================================
+   Tenant Branding Components
+   ========================================== */
+.brand-logo {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  background-image: var(--brand-logo);
+  background-size: cover;
+  background-position: center;
+  flex-shrink: 0;
+}
+
+.brand-name {
+  font-weight: 700;
+  font-size: 1.125rem;
+  color: var(--color-text-primary);
+}
+
+.brand-tagline {
+  font-size: 0.75rem;
+  color: var(--color-text-tertiary);
+}
+
+/* Tenant-specific header bar */
+.tenant-header-bar {
+  height: 4px;
+  background: linear-gradient(90deg, var(--brand-primary), var(--brand-secondary), var(--brand-accent));
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: var(--z-tooltip);
+}
+
+/* ==========================================
+   Print Theme Override
+   ========================================== */
+@media print {
+  :root {
+    --color-primary: #000 !important;
+    --color-primary-hover: #333 !important;
+    --color-primary-light: #f5f5f5 !important;
+    --color-bg-primary: #fff !important;
+    --color-bg-secondary: #f5f5f5 !important;
+    --color-bg-tertiary: #eee !important;
+    --color-text-primary: #000 !important;
+    --color-text-secondary: #333 !important;
+    --color-text-tertiary: #666 !important;
+    --color-border-light: #ddd !important;
+    --color-border-medium: #ccc !important;
+  }
+}

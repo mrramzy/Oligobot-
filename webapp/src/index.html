@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0ea5e9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="OLIGOBOT">
+  <meta name="description" content="AI-powered clinical laboratory knowledge engine">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="/icons/icon-512.png">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/themes.css">
+  <link rel="stylesheet" href="/css/rtl.css">
+  <title>OLIGOBOT — دستیار هوشمند علوم آزمایشگاهی</title>
+  <style>
+    [x-cloak] { display: none !important; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #app-loader {
+      position: fixed; inset: 0; z-index: 9999;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: var(--color-bg-primary, #0f172a); color: var(--color-text-primary, #f8fafc);
+      gap: 12px;
+    }
+    .loader-spinner {
+      width: 36px; height: 36px; border: 3px solid rgba(14, 165, 233, 0.25);
+      border-top-color: #0ea5e9; border-radius: 50%; animation: spin 0.9s linear infinite;
+    }
+    .page-panel { flex: 1; overflow-y: auto; padding: 20px; }
+    .card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+    .card {
+      background: var(--color-bg-primary); border: 1px solid var(--color-border-light);
+      border-radius: var(--radius-lg); padding: 16px; transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .card:hover { border-color: var(--color-primary); box-shadow: var(--shadow-sm); }
+    .badge {
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 2px 8px; border-radius: 9999px; font-size: 0.75rem; font-weight: 600;
+      background: var(--color-primary-light); color: var(--color-primary);
+    }
+    .badge-warning { background: #fef3c7; color: #92400e; }
+    .badge-success { background: #dcfce7; color: #166534; }
+    .badge-error { background: #fee2e2; color: #991b1b; }
+    .badge-info { background: #dbeafe; color: #1e40af; }
+    .btn-success { background: #10b981; color: #fff; }
+    .btn-warning { background: #f59e0b; color: #fff; }
+    .message-actions { display: flex; gap: 4px; align-items: center; }
+    .empty-welcome {
+      max-width: 680px; margin: 24px auto; text-align: center; padding: 24px 16px;
+    }
+    .suggestions-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 20px;
+    }
+    .suggestion-card {
+      text-align: right; padding: 12px 14px; border-radius: var(--radius-lg);
+      background: var(--color-bg-primary); border: 1px solid var(--color-border-light);
+      color: var(--color-text-primary); cursor: pointer; font-size: 0.85rem; line-height: 1.5;
+      transition: all 0.15s ease;
+    }
+    .suggestion-card:hover { border-color: var(--color-primary); background: var(--color-primary-light); }
+  </style>
+</head>
+<body>
+  <!-- Splash Loader -->
+  <div id="app-loader">
+    <div class="loader-spinner"></div>
+    <div style="font-weight: 600; font-size: 0.95rem;">OLIGOBOT V10</div>
+  </div>
+
+  <!-- Main App Container -->
+  <div id="app" x-data="app()" x-init="init()" x-cloak>
+    <!-- Sidebar Overlay (Mobile) -->
+    <div
+      class="sidebar-overlay"
+      :class="{ 'open': $store.uiStore.sidebarOpen }"
+      @click="$store.uiStore.closeSidebar()"
+      aria-hidden="true"
+    ></div>
+
+    <!-- Main Layout -->
+    <div class="app-layout">
+      <!-- Left Sidebar -->
+      <aside
+        class="sidebar"
+        :class="{ 'open': $store.uiStore.sidebarOpen, 'collapsed': $store.uiStore.sidebarCollapsed }"
+        role="navigation"
+        aria-label="منوی اصلی"
+      >
+        <!-- Sidebar Header -->
+        <div class="sidebar-header" x-data="sidebarHeader()">
+          <div class="sidebar-logo">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="9"></circle>
+              <circle cx="12" cy="12" r="4"></circle>
+            </svg>
+            <div class="sidebar-header-text">
+              <div style="font-weight: 700; font-size: 1rem;">OLIGOBOT</div>
+              <div style="font-size: 0.7rem; color: var(--color-text-tertiary);" x-text="tierLabel"></div>
+            </div>
+          </div>
+          <button type="button" class="sidebar-toggle" @click="$store.uiStore.toggleSidebar()" aria-label="تغییر وضعیت منو">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Sidebar Navigation -->
+        <nav class="sidebar-nav" x-data="sidebarNav()">
+          <div class="nav-section">
+            <button type="button" class="btn btn-primary btn-block" style="margin-bottom: 12px;" @click="newChat()">
+              <span>+</span>
+              <span class="nav-item-text">گفتگوی جدید</span>
+            </button>
+          </div>
+
+          <div class="nav-section">
+            <div class="nav-section-title">منو</div>
+            <template x-for="item in navItems" :key="item.id">
+              <button
+                type="button"
+                class="nav-item w-full"
+                :class="{ 'active': $store.uiStore.activePage === item.id || (item.id === 'eadl' && $store.uiStore.eadlOpen) }"
+                @click="setActive(item.id)"
+              >
+                <span x-text="item.id === 'chat' ? '💬' : item.id === 'history' ? '🕘' : item.id === 'favorites' ? '⭐' : item.id === 'eadl' ? '🩺' : '⚙️'"></span>
+                <span class="nav-item-text" x-text="item.label"></span>
+                <template x-if="item.id === 'favorites' && $store.chatStore.favorites.length > 0">
+                  <span class="nav-badge" x-text="$store.chatStore.favorites.length"></span>
+                </template>
+              </button>
+            </template>
+          </div>
+
+          <!-- Quota & Quick Actions -->
+          <div class="nav-section" style="margin-top: 12px;">
+            <div class="nav-section-title">حساب کاربری</div>
+            <button type="button" class="nav-item w-full" @click="$store.uiStore.openSubscription(); $store.uiStore.closeSidebar()">
+              <span>💳</span>
+              <span class="nav-item-text">اشتراک و اعتبار</span>
+              <span class="nav-badge" x-text="$store.userStore.isUnlimited ? '∞' : $store.userStore.remainingQueries"></span>
+            </button>
+            <button type="button" class="nav-item w-full" @click="$store.uiStore.openCareer(); $store.uiStore.closeSidebar()">
+              <span>🧬</span>
+              <span class="nav-item-text" x-text="$store.userStore.careerConfig?.label || 'انتخاب تخصص'"></span>
+            </button>
+          </div>
+        </nav>
+
+        <!-- Sidebar Footer -->
+        <div class="sidebar-footer" x-data="sidebarFooter()">
+          <template x-if="$store.app.isInstallable">
+            <button type="button" class="btn btn-outline btn-sm btn-block" style="margin-bottom: 10px;" @click="$store.app.installApp()">
+              📲 نصب وب‌اپ (PWA)
+            </button>
+          </template>
+          <div class="user-info" @click="$store.uiStore.openModal('profile'); $store.uiStore.closeSidebar()" style="cursor: pointer;">
+            <div class="user-avatar" x-text="($store.userStore.displayName || 'ک')[0]"></div>
+            <div class="user-details">
+              <div class="user-name" x-text="$store.userStore.displayName"></div>
+              <div class="user-tier" x-text="$store.userStore.tierConfig.label + ' • نسخه ' + version"></div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Content -->
+      <main class="main-content" role="main" style="position: relative;">
+        <!-- Chat Header -->
+        <header class="chat-header" role="banner">
+          <div class="chat-header-left">
+            <button type="button" class="menu-toggle" @click="$store.uiStore.toggleSidebar()" aria-label="باز کردن منو">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="3" y1="12" x2="21" y2="12"></line>
+                <line x1="3" y1="6" x2="21" y2="6"></line>
+                <line x1="3" y1="18" x2="21" y2="18"></line>
+              </svg>
+            </button>
+            <h1 class="chat-title">
+              <span x-show="$store.uiStore.activePage === 'chat'">دستیار هوشمند آزمایشگاهی</span>
+              <span x-show="$store.uiStore.activePage === 'history'">تاریخچه گفتگوها</span>
+              <span x-show="$store.uiStore.activePage === 'favorites'">پیام‌های برگزیده</span>
+              <span x-show="$store.uiStore.activePage === 'settings'">تنظیمات</span>
+            </h1>
+            <button type="button" class="badge" style="border: none; cursor: pointer;" @click="$store.uiStore.openCareer()" title="تغییر تخصص">
+              <span x-text="$store.userStore.careerConfig?.icon"></span>
+              <span x-text="$store.userStore.careerConfig?.label" style="margin-right: 4px;"></span>
+            </button>
+          </div>
+
+          <div class="chat-header-right">
+            <!-- Toggle References -->
+            <button type="button" class="icon-btn" @click="$store.uiStore.toggleReferences()" title="مراجع و منابع" aria-label="پنل مراجع">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+              </svg>
+            </button>
+
+            <!-- Toggle EADL -->
+            <button type="button" class="icon-btn" @click="$store.uiStore.toggleEADL()" title="پنل کارشناس EADL" aria-label="پنل EADL">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+              </svg>
+            </button>
+
+            <!-- Theme Toggle -->
+            <button
+              type="button"
+              class="icon-btn"
+              @click="$store.app.theme = (document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark')"
+              title="تغییر تم"
+              aria-label="تغییر تم روشن و تیره"
+            >
+              <span x-text="document.documentElement.getAttribute('data-theme') === 'dark' ? '☀️' : '🌙'"></span>
+            </button>
+
+            <!-- User Menu -->
+            <div x-data="userMenu()" style="position: relative;">
+              <button type="button" class="icon-btn" @click="toggle()" aria-label="منوی کاربر">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="12" cy="7" r="4"></circle>
+                </svg>
+              </button>
+              <div
+                x-show="isOpen"
+                x-transition
+                style="position: absolute; left: 0; top: 48px; min-width: 190px; background: var(--color-bg-primary); border: 1px solid var(--color-border-light); border-radius: var(--radius-lg); box-shadow: var(--shadow-xl); padding: 6px; z-index: 60;"
+              >
+                <button type="button" class="nav-item w-full" @click="openProfile()">👤 پروفایل</button>
+                <button type="button" class="nav-item w-full" @click="openSubscription()">💳 اشتراک و پرداخت</button>
+                <button type="button" class="nav-item w-full" @click="openCareerSelector()">🧬 تخصص شغلی</button>
+                <button type="button" class="nav-item w-full" @click="openSettings()">⚙️ تنظیمات</button>
+                <hr style="border: none; border-top: 1px solid var(--color-border-light); margin: 4px 0;">
+                <button type="button" class="nav-item w-full" style="color: var(--color-error);" @click="logout()">🚪 خروج</button>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <!-- PAGE: CHAT -->
+        <div
+          x-show="$store.uiStore.activePage === 'chat'"
+          x-data="chat()"
+          style="display: flex; flex-direction: column; flex: 1; min-height: 0; position: relative;"
+        >
+          <!-- Chat Messages Area -->
+          <section
+            class="chat-messages"
+            x-ref="messagesContainer"
+            @scroll="handleScroll()"
+            role="log"
+            aria-live="polite"
+            aria-label="پیام‌های چت"
+          >
+            <!-- Welcome Screen when empty -->
+            <template x-if="$store.chatStore.messages.length === 0">
+              <div class="empty-welcome">
+                <div style="font-size: 3rem; margin-bottom: 10px;">🔬</div>
+                <h2 style="font-size: 1.35rem; font-weight: 700; margin-bottom: 8px;">به الیگوبات خوش آمدید</h2>
+                <p style="color: var(--color-text-secondary); font-size: 0.92rem; line-height: 1.7;">
+                  موتور هوشمند علوم آزمایشگاهی برای تفسیر نتایج، تحلیل تصاویر لام و راهنمایی بالینی مبتنی بر منابع معتبر
+                </p>
+                <div class="suggestions-grid">
+                  <template x-for="suggestion in suggestedQueries" :key="suggestion">
+                    <button type="button" class="suggestion-card" @click="useSuggestion(suggestion)" x-text="suggestion"></button>
+                  </template>
+                </div>
+              </div>
+            </template>
+
+            <!-- Messages -->
+            <template x-for="message in $store.chatStore.messages" :key="message.id">
+              <div
+                x-data="messageComponent(message)"
+                class="message"
+                :class="{ 'user': isUser, 'assistant': !isUser, 'streaming': isStreaming, 'error': isError }"
+                @mouseenter="showActions = true"
+                @mouseleave="showActions = false"
+              >
+                <div class="message-avatar" :aria-label="isUser ? 'شما' : 'OLIGOBOT'" x-text="avatarIcon"></div>
+                <div class="message-content">
+                  <div :class="bubbleClasses" class="message-text" x-html="renderContent()"></div>
+                  <div class="message-meta">
+                    <span x-text="formattedTime"></span>
+                    <span x-text="statusIcon"></span>
+                    <template x-if="hasReferences">
+                      <button type="button" class="action-btn" @click="scrollToReferences()" title="مشاهده مراجع">📚</button>
+                    </template>
+                    <template x-if="hasEADLMeta">
+                      <button type="button" class="action-btn" @click="$dispatch('eadl:open')" title="اطلاعات EADL">🩺</button>
+                    </template>
+                    <div class="message-actions">
+                      <button type="button" class="action-btn" @click="copyMessage()" :title="copied ? 'کپی شد' : 'کپی متن'">
+                        <span x-text="copied ? '✓' : '📋'"></span>
+                      </button>
+                      <button type="button" class="action-btn" @click="toggleFavorite()" :title="message.isFavorite ? 'حذف از برگزیده‌ها' : 'افزودن به برگزیده‌ها'">
+                        <span x-text="message.isFavorite ? '⭐' : '☆'"></span>
+                      </button>
+                      <template x-if="isError">
+                        <button type="button" class="action-btn" @click="retryMessage()" title="تلاش مجدد">🔄</button>
+                      </template>
+                      <button type="button" class="action-btn" @click="deleteMessage()" title="حذف" style="color: var(--color-error);">🗑️</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </template>
+
+            <!-- Typing Indicator (before first token arrives) -->
+            <template x-if="$store.chatStore.isStreaming && !$store.chatStore.currentStreamingMessage?.content">
+              <div class="message assistant">
+                <div class="message-avatar">🤖</div>
+                <div class="message-content">
+                  <div class="message-bubble assistant-bubble">
+                    <div class="typing-indicator"><span></span><span></span><span></span></div>
+                  </div>
+                </div>
+              </div>
+            </template>
+          </section>
+
+          <!-- Scroll to Bottom Button -->
+          <button
+            type="button"
+            x-show="showScrollButton"
+            x-transition
+            @click="scrollToBottom()"
+            style="position: absolute; bottom: 96px; left: 20px; width: 40px; height: 40px; border-radius: 50%; background: var(--color-primary); color: #fff; border: none; box-shadow: var(--shadow-lg); cursor: pointer; z-index: 10;"
+            aria-label="اسکرول به پایین"
+          >⬇</button>
+
+          <!-- Input Area -->
+          <footer class="chat-input-area" role="contentinfo">
+            <div class="input-wrapper">
+              <div class="input-actions">
+                <button type="button" class="input-btn" @click="$dispatch('image-upload:open')" title="آپلود یا دوربین تصویر" aria-label="آپلود تصویر">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                    <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                    <polyline points="21 15 16 10 5 21"></polyline>
+                  </svg>
+                </button>
+                <button type="button" class="input-btn" @click="$dispatch('file-upload:open')" title="آپلود فایل PDF/DOCX/TXT" aria-label="آپلود فایل">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                  </svg>
+                </button>
+              </div>
+              <textarea
+                x-ref="messageInput"
+                id="message-input"
+                placeholder="سوال آزمایشگاهی خود را بپرسید..."
+                @input="handleInput($event)"
+                @keydown="handleKeydown($event)"
+                @compositionstart="handleCompositionStart()"
+                @compositionend="handleCompositionEnd($event)"
+                x-model="inputValue"
+                rows="1"
+                aria-label="متن پیام"
+              ></textarea>
+              <template x-if="!$store.chatStore.isStreaming">
+                <button type="button" class="send-btn" @click="sendMessage()" :disabled="!inputValue.trim()" aria-label="ارسال پیام">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="22" y1="2" x2="11" y2="13"></line>
+                    <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                  </svg>
+                </button>
+              </template>
+              <template x-if="$store.chatStore.isStreaming">
+                <button type="button" class="send-btn" style="background: var(--color-error);" @click="stopStreaming()" aria-label="توقف پاسخ">■</button>
+              </template>
+            </div>
+            <div class="input-hint">
+              <kbd>Enter</kbd> ارسال • <kbd>Shift</kbd>+<kbd>Enter</kbd> خط جدید
+            </div>
+          </footer>
+
+          <!-- Streaming Response Engine -->
+          <div x-data="streamingResponse()" x-ref="streamingResponse" style="display: none;"></div>
+        </div>
+
+        <!-- PAGE: HISTORY -->
+        <section x-show="$store.uiStore.activePage === 'history'" class="page-panel" x-data="{ q: '' }">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; flex-wrap: wrap;">
+            <input type="search" class="form-input" style="max-width: 320px;" x-model="q" placeholder="جستجو در تاریخچه پیام‌ها...">
+            <div style="display: flex; gap: 8px;">
+              <button type="button" class="btn btn-secondary btn-sm" @click="window.utils?.downloadFile($store.chatStore.exportChat(), 'oligobot-history.json', 'application/json')">📥 خروجی JSON</button>
+              <button type="button" class="btn btn-danger btn-sm" @click="if(confirm('تاریخچه پاک شود؟')) $store.chatStore.clearMessages()">🗑️ پاک کردن</button>
+            </div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 10px;">
+            <template x-for="m in $store.chatStore.messages.filter(x => !q || (x.content || '').toLowerCase().includes(q.toLowerCase()))" :key="m.id">
+              <div class="card">
+                <div style="display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--color-text-tertiary); margin-bottom: 6px;">
+                  <span x-text="m.type === 'user' ? '👤 شما' : '🤖 OLIGOBOT'"></span>
+                  <span x-text="window.formatRelativeJalali ? window.formatRelativeJalali(m.timestamp) : ''"></span>
+                </div>
+                <div style="font-size: 0.9rem; white-space: pre-wrap;" x-text="(m.content || '').slice(0, 350)"></div>
+              </div>
+            </template>
+            <template x-if="$store.chatStore.messages.length === 0">
+              <p class="text-muted" style="text-align: center; padding: 40px;">هنوز پیامی ثبت نشده است.</p>
+            </template>
+          </div>
+        </section>
+
+        <!-- PAGE: FAVORITES -->
+        <section x-show="$store.uiStore.activePage === 'favorites'" class="page-panel">
+          <div style="display: flex; flex-direction: column; gap: 10px;">
+            <template x-for="m in $store.chatStore.favorites" :key="m.id">
+              <div class="card">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                  <span class="badge">⭐ برگزیده</span>
+                  <button type="button" class="btn btn-ghost btn-sm" @click="$store.chatStore.toggleFavorite(m.id)">حذف</button>
+                </div>
+                <div style="font-size: 0.9rem; white-space: pre-wrap;" x-text="m.content"></div>
+              </div>
+            </template>
+            <template x-if="$store.chatStore.favorites.length === 0">
+              <p class="text-muted" style="text-align: center; padding: 40px;">پیام برگزیده‌ای وجود ندارد. روی ستاره کنار پیام‌ها کلیک کنید.</p>
+            </template>
+          </div>
+        </section>
+
+        <!-- PAGE: SETTINGS -->
+        <section x-show="$store.uiStore.activePage === 'settings'" class="page-panel">
+          <div class="card" style="max-width: 640px; margin: 0 auto;">
+            <h2 style="font-size: 1.1rem; font-weight: 700; margin-bottom: 16px;">⚙️ تنظیمات برنامه</h2>
+            <div class="form-group">
+              <label class="form-label">تم ظاهری</label>
+              <select class="form-input form-select" :value="$store.app.theme" @change="$store.app.theme = $event.target.value">
+                <option value="system">هماهنگ با سیستم</option>
+                <option value="light">روشن</option>
+                <option value="dark">تیره</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">زبان</label>
+              <select class="form-input form-select" :value="$store.userStore.preferences.language" @change="$store.userStore.setLanguage($event.target.value)">
+                <option value="fa">فارسی (RTL)</option>
+                <option value="en">English (LTR)</option>
+              </select>
+            </div>
+            <div class="form-group" style="display: flex; justify-content: space-between; align-items: center;">
+              <span>نمایش مراجع و منابع علمی</span>
+              <input type="checkbox" :checked="$store.userStore.preferences.showReferences" @change="$store.userStore.toggleReferences()">
+            </div>
+            <div class="form-group" style="display: flex; justify-content: space-between; align-items: center;">
+              <span>اسکرول خودکار هنگام دریافت پاسخ</span>
+              <input type="checkbox" :checked="$store.userStore.preferences.autoScroll" @change="$store.userStore.setPreference('autoScroll', $event.target.checked)">
+            </div>
+            <div style="display: flex; gap: 8px; margin-top: 20px;">
+              <button type="button" class="btn btn-outline" @click="$store.uiStore.openCareer()">تغییر تخصص شغلی</button>
+              <button type="button" class="btn btn-primary" @click="$store.uiStore.openSubscription()">مدیریت اشتراک</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- References Side Panel -->
+        <aside x-data="referencePanel()" class="references-panel" :class="{ 'open': $store.uiStore.referencesOpen }" role="complementary" aria-label="مراجع و منابع">
+          <div class="panel-header">
+            <h3 class="panel-title">
+              📚 مراجع و منابع
+              <template x-if="hasReferences">
+                <span class="badge" x-text="references.length"></span>
+              </template>
+            </h3>
+            <button type="button" class="panel-close" @click="$store.uiStore.closeReferences()" aria-label="بستن پنل مراجع">✕</button>
+          </div>
+          <div class="panel-content">
+            <template x-if="hasEADL">
+              <div class="card" style="margin-bottom: 12px; border-color: var(--color-primary);">
+                <div style="font-weight: 600; color: var(--color-primary); margin-bottom: 4px;">🩺 ارزیابی EADL</div>
+                <div style="font-size: 0.82rem;">وضعیت: <strong x-text="eadlMeta.status"></strong></div>
+              </div>
+            </template>
+            <template x-if="hasReferences">
+              <div style="display: flex; flex-direction: column; gap: 10px;">
+                <template x-for="ref in references" :key="ref.id || ref.title">
+                  <div class="reference-item">
+                    <div class="reference-header">
+                      <span class="reference-source" x-text="formatSource(ref.source)"></span>
+                      <span x-text="formatPage(ref.page)"></span>
+                    </div>
+                    <div class="reference-content" x-text="ref.snippet || ref.content || ''"></div>
+                    <div style="display: flex; gap: 8px; margin-top: 8px;">
+                      <button type="button" class="btn btn-ghost btn-sm" @click="copyReference(ref)">کپی</button>
+                      <template x-if="ref.url">
+                        <button type="button" class="btn btn-ghost btn-sm" @click="openSource(ref)">مشاهده</button>
+                      </template>
+                    </div>
+                  </div>
+                </template>
+              </div>
+            </template>
+            <template x-if="!hasReferences && !hasEADL">
+              <div class="text-muted" style="text-align: center; padding: 40px 12px;">
+                <p>مرجعی برای این پاسخ ثبت نشده است.</p>
+              </div>
+            </template>
+          </div>
+        </aside>
+
+        <!-- EADL Side Panel -->
+        <aside x-data="eadlPanel()" class="eadl-panel" :class="{ 'open': $store.uiStore.eadlOpen }" role="complementary" aria-label="پنل EADL">
+          <div class="panel-header">
+            <h3 class="panel-title">
+              🩺 پنل EADL
+              <template x-if="stats.pending > 0">
+                <span class="badge badge-warning" x-text="stats.pending"></span>
+              </template>
+            </h3>
+            <button type="button" class="panel-close" @click="$store.uiStore.closeEADL()" aria-label="بستن پنل EADL">✕</button>
+          </div>
+          <div class="panel-content">
+            <!-- Stats -->
+            <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; padding: 10px; background: var(--color-bg-tertiary); border-radius: var(--radius-md); text-align: center;">
+              <div><div style="font-weight: 700;" x-text="stats.pending"></div><div class="text-xs text-tertiary">در انتظار</div></div>
+              <div><div style="font-weight: 700;" x-text="stats.reviewed"></div><div class="text-xs text-tertiary">بررسی شده</div></div>
+              <div><div style="font-weight: 700;" x-text="stats.consensus"></div><div class="text-xs text-tertiary">اجماع</div></div>
+            </div>
+
+            <!-- Case Detail -->
+            <template x-if="currentCase">
+              <div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                  <span class="badge" x-text="getDomainLabel(currentCase.domain)"></span>
+                  <button type="button" class="btn btn-ghost btn-sm" @click="closeCase()">بازگشت</button>
+                </div>
+                <p style="font-weight: 600; margin-bottom: 8px;" x-text="currentCase.query"></p>
+                <div class="card" style="margin-bottom: 12px; font-size: 0.85rem;" x-text="currentCase.response"></div>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                  <button type="button" class="btn btn-success btn-sm" @click="submitReview(currentCase.id, 'APPROVE')" :disabled="isLoading">✓ تایید</button>
+                  <button type="button" class="btn btn-danger btn-sm" @click="submitReview(currentCase.id, 'REJECT')" :disabled="isLoading">✕ رد</button>
+                  <button type="button" class="btn btn-warning btn-sm" @click="showCorrectionModal = true" :disabled="isLoading">✏️ اصلاح</button>
+                </div>
+
+                <!-- Correction Modal -->
+                <div x-show="showCorrectionModal" class="modal-overlay open" @click.self="showCorrectionModal = false">
+                  <div class="modal" style="max-width: 460px;">
+                    <div class="modal-header">
+                      <h3 class="modal-title">ثبت اصلاحیه کارشناس</h3>
+                      <button type="button" class="modal-close" @click="showCorrectionModal = false">✕</button>
+                    </div>
+                    <div class="modal-body">
+                      <textarea class="form-input form-textarea" x-model="correctionText" placeholder="تشخیص صحیح یا نکته آموزشی را بنویسید..."></textarea>
+                    </div>
+                    <div class="modal-footer">
+                      <button type="button" class="btn btn-secondary" @click="showCorrectionModal = false">انصراف</button>
+                      <button type="button" class="btn btn-warning" @click="submitCorrection()" :disabled="isLoading || !correctionText.trim()">ارسال اصلاحیه</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </template>
+
+            <!-- Pending Cases List (Expert/Admin) -->
+            <template x-if="!currentCase && userRole !== 'user'">
+              <div style="display: flex; flex-direction: column; gap: 8px;">
+                <template x-for="caseItem in pendingCases" :key="caseItem.id">
+                  <button type="button" class="eadl-case w-full" style="text-align: right;" @click="viewCase(caseItem.id)">
+                    <div class="eadl-case-header">
+                      <span class="badge" x-text="getDomainLabel(caseItem.domain)"></span>
+                      <span class="text-xs text-tertiary" x-text="formatDate(caseItem.created_at)"></span>
+                    </div>
+                    <p class="eadl-case-query" x-text="truncateText(caseItem.query, 100)"></p>
+                  </button>
+                </template>
+                <template x-if="!isLoading && pendingCases.length === 0">
+                  <p class="text-muted" style="text-align: center; padding: 24px;">کیس در انتظار بررسی وجود ندارد.</p>
+                </template>
+              </div>
+            </template>
+
+            <!-- Request Access (Regular User) -->
+            <template x-if="userRole === 'user'">
+              <div style="text-align: center; padding: 24px 12px;">
+                <p style="font-size: 0.875rem; color: var(--color-text-secondary); margin-bottom: 14px;">
+                  این بخش مخصوص متخصصین علوم آزمایشگاهی و پزشکان برای آموزش و اصلاح سیستم EADL است.
+                </p>
+                <button type="button" class="btn btn-primary" @click="requestAccess()" :disabled="isLoading">درخواست عضویت کارشناس</button>
+              </div>
+            </template>
+          </div>
+        </aside>
+      </main>
+    </div>
+
+    <!-- MODAL: Image Upload & Camera -->
+    <div class="modal-overlay" :class="{ 'open': $store.uiStore.activeModal === 'imageUpload' }" @click.self="$store.uiStore.closeModal()">
+      <div class="modal" style="max-width: 520px;" x-data="imageUpload()">
+        <div class="modal-header">
+          <h3 class="modal-title">🖼️ تحلیل تصویر آزمایشگاهی</h3>
+          <button type="button" class="modal-close" @click="closeCamera(); $store.uiStore.closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          <input type="file" class="sr-only" accept="image/*" @change="handleFileSelect" x-ref="fileInput">
+          <div class="form-group">
+            <label class="form-label">حوزه تصویر (اختیاری)</label>
+            <select class="form-input form-select" x-model="expectedCategory">
+              <option value="">تشخیص خودکار</option>
+              <option value="HEMATOLOGY">هماتولوژی / لام خون</option>
+              <option value="URINALYSIS">آنالیز ادرار</option>
+              <option value="PARASITOLOGY">پارازیتولوژی</option>
+              <option value="PATHOLOGY">پاتولوژی</option>
+            </select>
+          </div>
+          <template x-if="!imageFile && !showCamera">
+            <div style="border: 2px dashed var(--color-border-medium); border-radius: var(--radius-lg); padding: 28px; text-align: center; cursor: pointer;" @click="$refs.fileInput.click()" @dragover="handleDragOver($event)" @dragleave="handleDragLeave($event)" @drop="handleDrop($event)">
+              <p style="margin-bottom: 8px;">تصویر را اینجا بکشید یا کلیک کنید</p>
+              <p class="text-xs text-muted">JPEG, PNG, WebP — حداکثر ۱۰ مگابایت</p>
+              <button type="button" class="btn btn-outline btn-sm" style="margin-top: 12px;" @click.stop="openCamera()">📷 باز کردن دوربین</button>
+            </div>
+          </template>
+          <template x-if="showCamera">
+            <div>
+              <video x-ref="cameraVideo" autoplay playsinline style="width: 100%; border-radius: var(--radius-md); background: #000;"></video>
+              <canvas x-ref="cameraCanvas" style="display: none;"></canvas>
+              <div style="display: flex; gap: 8px; justify-content: center; margin-top: 10px;">
+                <button type="button" class="btn btn-primary" @click="capturePhoto()">📸 گرفتن عکس</button>
+                <button type="button" class="btn btn-secondary" @click="switchCamera()">🔄 تغییر دوربین</button>
+                <button type="button" class="btn btn-ghost" @click="closeCamera()">لغو</button>
+              </div>
+            </div>
+          </template>
+          <template x-if="imageFile">
+            <div>
+              <img :src="previewUrl" alt="پیش‌نمایش" style="max-width: 100%; max-height: 280px; border-radius: var(--radius-md); display: block; margin: 0 auto 10px;">
+              <div style="display: flex; justify-content: space-between; font-size: 0.8rem;" class="text-tertiary">
+                <span x-text="imageFile.name"></span>
+                <span x-text="formatBytes(imageFile.size)"></span>
+              </div>
+            </div>
+          </template>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" @click="removeImage(); $store.uiStore.closeModal()">بستن</button>
+          <button type="button" class="btn btn-primary" @click="analyzeImage()" :disabled="!imageFile || isUploading">
+            <span x-text="isUploading ? 'در حال تحلیل...' : 'تحلیل با هوش مصنوعی'"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: File Upload -->
+    <div class="modal-overlay" :class="{ 'open': $store.uiStore.activeModal === 'fileUpload' }" @click.self="$store.uiStore.closeModal()">
+      <div class="modal" style="max-width: 520px;" x-data="fileUpload()">
+        <div class="modal-header">
+          <h3 class="modal-title">📄 تحلیل فایل آزمایشگاهی</h3>
+          <button type="button" class="modal-close" @click="$store.uiStore.closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          <input type="file" class="sr-only" accept=".pdf,.docx,.doc,.txt" @change="handleFileSelect" x-ref="fileInput">
+          <template x-if="!file">
+            <div style="border: 2px dashed var(--color-border-medium); border-radius: var(--radius-lg); padding: 28px; text-align: center; cursor: pointer;" @click="$refs.fileInput.click()" @dragover="handleDragOver($event)" @dragleave="handleDragLeave($event)" @drop="handleDrop($event)">
+              <p style="margin-bottom: 8px;">فایل PDF، DOCX یا TXT را اینجا بکشید یا کلیک کنید</p>
+              <p class="text-xs text-muted">حداکثر ۲۰ مگابایت</p>
+            </div>
+          </template>
+          <template x-if="file">
+            <div class="card">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                <div>
+                  <div style="font-weight: 600;" x-text="getFileIcon() + ' ' + file.name"></div>
+                  <div class="text-xs text-tertiary" x-text="getFileTypeLabel() + ' • ' + formatBytes(file.size)"></div>
+                </div>
+                <button type="button" class="btn btn-ghost btn-sm" @click="removeFile()">حذف</button>
+              </div>
+              <template x-if="extractedText">
+                <pre style="margin-top: 10px; max-height: 140px; overflow: auto; font-size: 0.78rem; white-space: pre-wrap;" x-text="extractedText"></pre>
+              </template>
+            </div>
+          </template>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" @click="removeFile(); $store.uiStore.closeModal()">بستن</button>
+          <button type="button" class="btn btn-primary" @click="analyzeFile()" :disabled="!file || isUploading">
+            <span x-text="isUploading ? 'در حال پردازش...' : 'تحلیل فایل'"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: Subscription -->
+    <div class="modal-overlay" :class="{ 'open': $store.uiStore.activeModal === 'subscription' }" @click.self="$store.uiStore.closeModal()">
+      <div class="modal" style="max-width: 720px;">
+        <div class="modal-header">
+          <h3 class="modal-title">💳 اشتراک و ارتقاء پلن</h3>
+          <button type="button" class="modal-close" @click="$store.uiStore.closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="card" style="margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+            <div>
+              <div class="text-xs text-tertiary">پلن فعلی شما</div>
+              <div style="font-weight: 700; font-size: 1.05rem;" x-text="$store.userStore.tierConfig.label"></div>
+            </div>
+            <div>
+              <div class="text-xs text-tertiary">سوالات باقی‌مانده امروز</div>
+              <div style="font-weight: 700;" x-text="$store.userStore.isUnlimited ? 'نامحدود' : $store.userStore.remainingQueries"></div>
+            </div>
+          </div>
+          <div class="card-grid">
+            <template x-for="tier in $store.userStore.getAllTiers()" :key="tier.id">
+              <div class="card" :style="$store.userStore.tier === tier.id ? 'border-color: var(--color-primary);' : ''">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                  <strong x-text="tier.label"></strong>
+                  <span class="badge" x-text="tier.dailyQueries === -1 ? 'نامحدود' : tier.dailyQueries + '/روز'"></span>
+                </div>
+                <div style="font-size: 1.05rem; font-weight: 700; margin-bottom: 12px;" x-text="tier.monthlyPrice === 0 ? 'رایگان' : $store.userStore.formatPrice(tier.monthlyPrice)"></div>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-block"
+                  :class="$store.userStore.tier === tier.id ? 'btn-secondary' : 'btn-primary'"
+                  :disabled="$store.userStore.tier === tier.id || tier.monthlyPrice === 0"
+                  @click="async () => {
+                    const res = await $store.userStore.createPayment(tier.id);
+                    if (res?.payment_url) { window.location.href = res.payment_url; }
+                    else { $store.uiStore.error('ایجاد پرداخت ناموفق بود'); }
+                  }"
+                >
+                  <span x-text="$store.userStore.tier === tier.id ? 'پلن فعلی' : (tier.monthlyPrice === 0 ? 'پایه' : 'خرید و ارتقاء')"></span>
+                </button>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: Career Selector -->
+    <div class="modal-overlay" :class="{ 'open': $store.uiStore.activeModal === 'career' }" @click.self="$store.uiStore.closeModal()">
+      <div class="modal" style="max-width: 640px;">
+        <div class="modal-header">
+          <h3 class="modal-title">🧬 انتخاب تخصص و زمینه شغلی</h3>
+          <button type="button" class="modal-close" @click="$store.uiStore.closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="card-grid">
+            <template x-for="c in $store.userStore.getCareerOptions()" :key="c.id">
+              <button
+                type="button"
+                class="card"
+                style="text-align: right; cursor: pointer;"
+                :style="$store.userStore.career === c.id ? 'border-color: var(--color-primary); background: var(--color-primary-light);' : ''"
+                @click="$store.userStore.setCareer(c.id); $store.uiStore.success('تخصص ذخیره شد'); $store.uiStore.closeModal()"
+              >
+                <div style="font-size: 1.4rem; margin-bottom: 6px;" x-text="c.icon"></div>
+                <div style="font-weight: 600; margin-bottom: 4px;" x-text="c.label"></div>
+                <div class="text-xs text-tertiary" x-text="c.description"></div>
+              </button>
+            </template>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: Profile -->
+    <div class="modal-overlay" :class="{ 'open': $store.uiStore.activeModal === 'profile' }" @click.self="$store.uiStore.closeModal()">
+      <div class="modal" style="max-width: 460px;" x-data="{ newName: '' }">
+        <div class="modal-header">
+          <h3 class="modal-title">👤 پروفایل کاربری</h3>
+          <button type="button" class="modal-close" @click="$store.uiStore.closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label">نام نمایشی</label>
+            <input type="text" class="form-input" x-model="newName" :placeholder="$store.userStore.displayName">
+          </div>
+          <div class="card" style="display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; gap: 8px;">
+            <div>
+              <div style="font-weight: 700;" x-text="$store.userStore.profile?.statistics?.total_queries || 0"></div>
+              <div class="text-xs text-tertiary">پرسش‌ها</div>
+            </div>
+            <div>
+              <div style="font-weight: 700;" x-text="$store.userStore.profile?.statistics?.total_images || 0"></div>
+              <div class="text-xs text-tertiary">تصاویر</div>
+            </div>
+            <div>
+              <div style="font-weight: 700;" x-text="$store.userStore.profile?.statistics?.total_documents || 0"></div>
+              <div class="text-xs text-tertiary">فایل‌ها</div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" @click="$store.uiStore.closeModal()">بستن</button>
+          <button type="button" class="btn btn-primary" @click="if(newName.trim()) { $store.userStore.updateProfile({ first_name: newName.trim() }); $store.uiStore.success('پروفایل به‌روزرسانی شد'); } $store.uiStore.closeModal()">ذخیره</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: Settings (Quick) -->
+    <div class="modal-overlay" :class="{ 'open': $store.uiStore.activeModal === 'settings' }" @click.self="$store.uiStore.closeModal()">
+      <div class="modal" style="max-width: 460px;">
+        <div class="modal-header">
+          <h3 class="modal-title">⚙️ تنظیمات سریع</h3>
+          <button type="button" class="modal-close" @click="$store.uiStore.closeModal()">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label">تم</label>
+            <select class="form-input form-select" :value="$store.app.theme" @change="$store.app.theme = $event.target.value">
+              <option value="system">سیستم</option>
+              <option value="light">روشن</option>
+              <option value="dark">تیره</option>
+            </select>
+          </div>
+          <div class="form-group" style="display: flex; justify-content: space-between; align-items: center;">
+            <span>نمایش مراجع علمی</span>
+            <input type="checkbox" :checked="$store.userStore.preferences.showReferences" @change="$store.userStore.toggleReferences()">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-primary" @click="$store.uiStore.closeModal()">تایید</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div class="toast-container" role="region" aria-live="polite" aria-label="اعلان‌ها">
+      <template x-for="toast in $store.uiStore.toasts" :key="toast.id">
+        <div class="toast" :class="[toast.type, toast._removing ? 'removing' : '']">
+          <div class="toast-icon" x-text="toast.type === 'success' ? '✓' : toast.type === 'error' ? '!' : toast.type === 'warning' ? '⚠' : 'i'"></div>
+          <div class="toast-content">
+            <template x-if="toast.title"><div class="toast-title" x-text="toast.title"></div></template>
+            <div class="toast-message" x-text="toast.message"></div>
+          </div>
+          <button type="button" class="toast-close" @click="$store.uiStore.dismissToast(toast.id)">✕</button>
+        </div>
+      </template>
+    </div>
+  </div>
+
+  <!-- External Libraries -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked@11.1.1/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.0.6/dist/purify.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/moment@2.29.4/moment.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/moment-jalaali@0.10.0/build/moment-jalaali.min.js"></script>
+
+  <!-- App Scripts (ES Modules executed before Alpine) -->
+  <script type="module" src="/js/i18n/fa.js"></script>
+  <script type="module" src="/js/i18n/en.js"></script>
+  <script type="module" src="/js/utils/helpers.js"></script>
+  <script type="module" src="/js/utils/date.js"></script>
+  <script type="module" src="/js/utils/markdown.js"></script>
+  <script type="module" src="/js/stores/chatStore.js"></script>
+  <script type="module" src="/js/stores/userStore.js"></script>
+  <script type="module" src="/js/stores/uiStore.js"></script>
+  <script type="module" src="/js/auth.js"></script>
+  <script type="module" src="/js/api.js"></script>
+  <script type="module" src="/js/components/Message.js"></script>
+  <script type="module" src="/js/components/ReferencePanel.js"></script>
+  <script type="module" src="/js/components/ImageUpload.js"></script>
+  <script type="module" src="/js/components/FileUpload.js"></script>
+  <script type="module" src="/js/components/StreamingResponse.js"></script>
+  <script type="module" src="/js/components/EADLPanel.js"></script>
+  <script type="module" src="/js/chat.js"></script>
+  <script type="module" src="/js/sidebar.js"></script>
+  <script type="module" src="/js/app.js"></script>
+
+  <!-- Alpine.js (deferred after module registration) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.3/dist/cdn.min.js"></script>
+</body>
+</html>
