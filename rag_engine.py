@@ -376,7 +376,7 @@ class RAGSystem:
 
                     # Deduplicate
                     search_queries = list(dict.fromkeys(search_queries))
-                    logger.info(f"🔍 Image-derived search queries: {search_queries}")
+                    logger.info(f"🔍 Image-derived search queries: {len(search_queries)} queries")
 
                     # Execute Parallel Search
                     text_rag_docs = await self.parallel_searches(search_queries, k=10)
@@ -436,7 +436,7 @@ class RAGSystem:
                 # Deduplicate
                 search_queries = list(dict.fromkeys(search_queries))
 
-                logger.info(f"⚡ Dispatching PARALLEL searches for: {search_queries}")
+                logger.info(f"⚡ Dispatching PARALLEL searches: {len(search_queries)} queries")
                 # Fast Retrieval (Recall-focused) — k=15 per query, enough after dedup
                 retrieved_docs = await self.parallel_searches(search_queries, k=15)
                 

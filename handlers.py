@@ -41,7 +41,7 @@ from ui_handlers import (
     handle_new_command, handle_setname_command, handle_feedback_command,
     handle_subscription_command, handle_expert_panel_btn, handle_subscription,
     handle_career, handle_career_on, handle_career_off, handle_career_select, handle_career_choice,
-    CAREER_BTN_MAP, MAIN_KEYBOARD, SETTINGS_KEYBOARD, CAREER_KEYBOARD
+    CAREER_BTN_MAP, MAIN_KEYBOARD, SETTINGS_KEYBOARD, CAREER_KEYBOARD, get_webapp_inline_markup
 )
 from streaming import stream_response
 
@@ -79,6 +79,21 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     await update.message.reply_text(f"👋 درود **{name}** عزیز!", parse_mode=ParseMode.MARKDOWN, reply_markup=MAIN_KEYBOARD)
+
+
+async def handle_webapp_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Launch the OLIGOBOT Telegram WebApp if HTTPS WEBAPP_URL is configured."""
+    markup = get_webapp_inline_markup()
+    if markup:
+        await update.message.reply_text(
+            "🌐 برای استفاده از رابط کاربری پیشرفته وب‌اپ الیگوبات روی دکمه زیر بزنید:",
+            reply_markup=markup,
+        )
+    else:
+        await update.message.reply_text(
+            "⚠️ آدرس HTTPS وب‌اپ (`WEBAPP_URL`) هنوز در فایل `.env` تنظیم نشده است.\n"
+            "برای اتصال دکمه وب‌اپ تلگرام، آدرس عمومی HTTPS (مثل دامنه یا تانل Cloudflare/ngrok) را در `WEBAPP_URL` قرار دهید."
+        )
 
 async def handle_memory_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Handle /memory command to view user memory."""
@@ -151,7 +166,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Handles text messages with input validation and structured logging."""
     user_id = update.effective_user.id
     text = update.message.text.strip() if update.message.text else ""
-    log = logger.bind(user_id=user_id, text=text, update_id=update.update_id)
+    log = logger.bind(user_id=user_id, text_len=len(text), update_id=update.update_id)
     log.info("handle_message.received")
 
     # --- EADL COMMENT HANDLING (Priority Check) ---

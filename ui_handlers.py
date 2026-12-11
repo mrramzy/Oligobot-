@@ -2,14 +2,15 @@
 # UI Handlers - extracted from handlers.py
 
 import structlog
-from telegram import Update, ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton
+from telegram import Update, ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
 from telegram.constants import ParseMode
 from telegram.ext import ContextTypes
 from config import (
     BTN_NEW, BTN_QUOTA, BTN_PROFILE_HELP, BTN_SETTINGS, BTN_SUPPORT,
     BTN_SET_NAME, BTN_FEEDBACK, BTN_WITH_REF, BTN_WITHOUT_REF, BTN_BACK,
     REQUIRED_CHANNELS, ADMIN_USER_IDS, BTN_EXPERT_PANEL, BTN_SUBSCRIPTION,
-    BTN_CAREER, BTN_CAREER_ON, BTN_CAREER_OFF, BTN_CAREER_SELECT, SUPPORT_ID
+    BTN_CAREER, BTN_CAREER_ON, BTN_CAREER_OFF, BTN_CAREER_SELECT, SUPPORT_ID,
+    WEBAPP_URL, BTN_WEBAPP
 )
 from user_manager import UserManager
 from subscription_manager import subscription_manager
@@ -18,13 +19,25 @@ from feedback_handlers import show_expert_dashboard
 logger = structlog.get_logger(__name__)
 
 # ==================== KEYBOARDS ====================
-MAIN_KEYBOARD = ReplyKeyboardMarkup([
+_MAIN_ROWS = [
     [KeyboardButton(BTN_NEW)],
     [KeyboardButton(BTN_PROFILE_HELP), KeyboardButton(BTN_QUOTA)],
     [KeyboardButton(BTN_SUBSCRIPTION)],
     [KeyboardButton(BTN_SETTINGS), KeyboardButton(BTN_SUPPORT)],
-    [KeyboardButton(BTN_EXPERT_PANEL)]
-], resize_keyboard=True)
+    [KeyboardButton(BTN_EXPERT_PANEL)],
+]
+if WEBAPP_URL.startswith("https://"):
+    _MAIN_ROWS.insert(1, [KeyboardButton(BTN_WEBAPP, web_app=WebAppInfo(url=WEBAPP_URL))])
+
+MAIN_KEYBOARD = ReplyKeyboardMarkup(_MAIN_ROWS, resize_keyboard=True)
+
+
+def get_webapp_inline_markup():
+    if not WEBAPP_URL.startswith("https://"):
+        return None
+    return InlineKeyboardMarkup([[
+        InlineKeyboardButton("🚀 باز کردن وب‌اپ OLIGOBOT", web_app=WebAppInfo(url=WEBAPP_URL))
+    ]])
 
 SETTINGS_KEYBOARD = ReplyKeyboardMarkup([
     [KeyboardButton(BTN_SET_NAME), KeyboardButton(BTN_CAREER)],

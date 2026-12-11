@@ -142,7 +142,7 @@ The Docker setup includes:
 |----------|:--------:|---------|-------------|
 | `TELEGRAM_TOKEN` | ✅ | — | Bot token from [@BotFather](https://t.me/BotFather) |
 | `ADMIN_ID` | ✅ | — | Your Telegram user ID for admin access |
-| `ADMIN_SECRET` | ❌ | `change-me-in-production` | Admin dashboard secret key |
+| `ADMIN_SECRET` | ✅ in production | none (required) | Admin dashboard secret key |
 | **AI Providers** *(at least one required)* |
 | `GOOGLE_API_KEY` | ⚡ | — | Google Gemini API key (comma-separated for rotation) |
 | `OPENAI_API_KEY` | ⚡ | — | OpenAI API key |

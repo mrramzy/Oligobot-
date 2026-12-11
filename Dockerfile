@@ -29,7 +29,6 @@ RUN groupadd -r oligobot && useradd -r -g oligobot -d /app -s /sbin/nologin olig
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libgl1-mesa-glx \
     libglib2.0-0 \
-    curl \
     && rm -rf /var/lib/apt/lists/*
 
 # Copy installed packages from builder
@@ -49,10 +48,13 @@ RUN mkdir -p /app/brain_index /app/chroma_clinical_v2 /app/eadl_index /app/logs 
 USER oligobot
 
 # Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
-    CMD curl -f http://localhost:8080/health || exit 1
+# The bot runs in polling/webhook mode and exposes no HTTP port of its own,
+# so "healthy" = main process (PID 1) is alive. Previously this curled a
+# non-existent /health endpoint and the container was always unhealthy.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
+    CMD ["python", "-c", "import os; os.kill(1, 0)"]
 
-# Expose port (for admin dashboard)
+# Expose port (for admin dashboard, if run alongside)
 EXPOSE 8080
 
 # Default command

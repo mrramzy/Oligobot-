@@ -72,6 +72,17 @@ LLM_PROFILES = {
         "base_url": os.getenv("ARVAN_GEMMA_BASE_URL", os.getenv("ARVAN_LLM_BASE_URL", "")),
         "api_key_env": "ARVAN_API_KEY",
     },
+    # 4 = Inkling 2 Small روی NVIDIA NIM (OpenAI-compatible) — برای بنچمارک و استفاده مستقل
+    # نیازمند NVIDIA_API_KEY در .env؛ اختیاری: NVIDIA_NIM_BASE_URL / NVIDIA_NIM_MODEL
+    4: {
+        "label": "Inkling 2 Small (NVIDIA NIM)",
+        "backend": "openai_compat",
+        "text_model": os.getenv("NVIDIA_NIM_MODEL", "thinkingmachines/inkling-2-small"),
+        "light_model": os.getenv("NVIDIA_NIM_MODEL", "thinkingmachines/inkling-2-small"),
+        "vision_model": os.getenv("NVIDIA_NIM_MODEL", "thinkingmachines/inkling-2-small"),
+        "base_url": os.getenv("NVIDIA_NIM_BASE_URL", "https://integrate.api.nvidia.com/v1"),
+        "api_key_env": "NVIDIA_API_KEY",
+    },
 }
 
 # پروفایل فعال (با fallback امن به پروفایل ۱ اگر عدد نامعتبر بود)
@@ -225,6 +236,7 @@ REDIS_PORT = int(os.getenv("REDIS_PORT", 6379))
 REDIS_DB = int(os.getenv("REDIS_DB", 0))
 REDIS_PASSWORD = os.getenv("REDIS_PASSWORD", None)
 WEBHOOK_URL = os.getenv("WEBHOOK_URL", None)
+WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip()
 PORT = int(os.getenv("PORT", 8443))
 
 
@@ -239,7 +251,19 @@ HISTORY_LIMIT = 10
 # ==========================================
 # 💳 SUBSCRIPTION & ADMIN DASHBOARD
 # ==========================================
-ADMIN_SECRET = os.getenv("ADMIN_SECRET", "oligobot_admin_2026")
+# No default: the admin dashboard MUST stay closed unless ADMIN_SECRET is set.
+# In production an unset secret is a hard error; in development we fall back to
+# an obvious non-secret placeholder and warn loudly.
+ADMIN_SECRET = os.getenv("ADMIN_SECRET", "").strip()
+_ENVIRONMENT = os.getenv("ENVIRONMENT", "development").lower()
+if not ADMIN_SECRET:
+    if _ENVIRONMENT == "production":
+        raise RuntimeError(
+            "ADMIN_SECRET environment variable is required in production. "
+            "Refusing to start with a default admin password."
+        )
+    ADMIN_SECRET = "dev-only-insecure-admin-secret"
+    print("⚠️ WARNING: ADMIN_SECRET not set — using an insecure development placeholder. Set ADMIN_SECRET in .env before deploying.")
 ADMIN_DASHBOARD_PORT = int(os.getenv("ADMIN_DASHBOARD_PORT", "8080"))
 
 # ==========================================
@@ -261,3 +285,4 @@ BTN_CAREER = "💼 شغل من"
 BTN_CAREER_ON = "✅ فعال‌سازی حالت شغلی"
 BTN_CAREER_OFF = "❌ غیرفعال‌سازی حالت شغلی"
 BTN_CAREER_SELECT = "📝 انتخاب شغل"
+BTN_WEBAPP = "🌐 وب‌اپ آزمایشگاهی"

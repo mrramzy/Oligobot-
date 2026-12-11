@@ -45,11 +45,20 @@ logs/
 
 # User data (PII)
 user_profiles.json
+user_memory.json
 eadl_memory.json
 eadl_cases.json
 eadl_config.json
 subscription_data.json
 book_aliases.json
+entity_index.json
+
+# WebApp local data and archives
+webapp/data/
+_archive/
+benchmark/
+d:ProgramingprojectsTelegram/
+*.docx
 
 # Backups
 backup.tar.gz
@@ -59,12 +68,15 @@ backup.tar.gz
 # Test files
 test*.py
 tests/
+Tests/
 .pytest_cache/
 
-# Documentation
+# Documentation (PSL system prompts are REQUIRED at runtime — keep them)
 MDs/
 *.md
 !README.md
+!PSL/
+!PSL/*.md
 
 # Build artifacts
 *.pyc

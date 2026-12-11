@@ -7,6 +7,7 @@ Usage:
     uvicorn admin_api:app --host 0.0.0.0 --port 8080 --reload
 """
 
+import hmac
 import os
 import sys
 from typing import Optional, List
@@ -89,14 +90,17 @@ async def utf8_middleware(request: Request, call_next):
 # AUTH MIDDLEWARE
 # ==========================================
 
-ADMIN_SECRET = os.getenv("ADMIN_SECRET", "oligobot_admin_2026")
+# No default: the dashboard stays closed unless ADMIN_SECRET is explicitly set.
+ADMIN_SECRET = os.getenv("ADMIN_SECRET", "").strip()
 
 async def get_admin(request: Request, admin_id: int = Query(...)):
     """Dependency: verifies admin_id + secret from X-Admin-Secret header."""
+    if not ADMIN_SECRET:
+        raise HTTPException(status_code=503, detail="Admin API disabled: ADMIN_SECRET is not configured")
     secret = request.headers.get("X-Admin-Secret", "")
     if admin_id not in ADMIN_USER_IDS:
         raise HTTPException(status_code=403, detail="Not an admin")
-    if secret != ADMIN_SECRET:
+    if not hmac.compare_digest(secret.encode("utf-8"), ADMIN_SECRET.encode("utf-8")):
         raise HTTPException(status_code=401, detail="Invalid secret key")
     return admin_id
 

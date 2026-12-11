@@ -299,6 +299,7 @@ if __name__ == '__main__':
     
     # Register all handlers
     app.add_handler(CommandHandler('start', handlers.start))
+    app.add_handler(CommandHandler('webapp', handlers.handle_webapp_command))
     app.add_handler(CommandHandler('new', handlers.handle_new_command))
     app.add_handler(CommandHandler('setname', handlers.handle_setname_command))
     app.add_handler(CommandHandler('feedback', handlers.handle_feedback_command))
@@ -314,8 +315,7 @@ if __name__ == '__main__':
     
     # --- MODULAR EXECUTION: Webhook vs Polling ---
     if WEBHOOK_URL:
-        logger.info(f"🚀 Starting in WEBHOOK mode on port {PORT}...")
-        logger.info(f"🔗 Webhook URL: {WEBHOOK_URL}/{TELEGRAM_TOKEN}")
+        logger.info(f"🚀 Starting in WEBHOOK mode on port {PORT} (path derived from bot token; not logging URL)")
         app.run_webhook(
             listen="0.0.0.0",
             port=PORT,
