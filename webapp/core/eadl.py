@@ -5,7 +5,7 @@ Bridges WebApp EADL endpoints with the root EADLManager.
 
 import time
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from ..backend.config import settings
@@ -174,7 +174,7 @@ class EADLEngine:
             "success": True,
             "case_id": case_id,
             "verdict": norm_verdict,
-            "reviewed_at": datetime.utcnow().isoformat(),
+            "reviewed_at": datetime.now(timezone.utc).isoformat(),
         }
 
     async def get_expert_stats(self, expert_id: int) -> Dict[str, Any]:

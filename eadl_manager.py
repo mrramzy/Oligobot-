@@ -44,21 +44,14 @@ class EADLManager:
             self._write_json_sync(self.cases_path, {})
 
     def _load_json(self, path: str, default: Any) -> Any:
-        try:
-            with open(path, 'r', encoding='utf-8') as f:
-                return json.load(f)
-        except Exception:
-            return default
+        from json_safe import load_json_safe
+        return load_json_safe(path, default)
 
     def _write_json_sync(self, path: str, data: Any):
         # نوشتن اتمیک: اول به فایل موقت در همان پوشه، سپس os.replace (rename اتمیک).
         # اگر وسط نوشتن کرش شود، فایل اصلی سالم می‌ماند (نه نیمه‌نوشته/خراب).
-        tmp_path = f"{path}.tmp.{os.getpid()}"
-        with open(tmp_path, 'w', encoding='utf-8') as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp_path, path)
+        from json_safe import atomic_write_json
+        atomic_write_json(path, data)
 
     async def _save_data(self, data: Dict[str, Any], path: str):
         await asyncio.to_thread(self._write_json_sync, path, data)

@@ -57,26 +57,20 @@ class EntityExtractor:
 
     def _load_index(self):
         if os.path.exists(self.storage_path):
-            try:
-                with open(self.storage_path, 'r', encoding='utf-8') as f:
-                    data = json.load(f)
-                    self.entities = data.get("entities", {})
-                    self.relationships = data.get("relationships", [])
-                    logger.info(f"Loaded {len(self.entities)} entities, {len(self.relationships)} relationships")
-            except Exception as e:
-                logger.error(f"Failed to load entity index: {e}")
+            from json_safe import load_json_safe
+            data = load_json_safe(self.storage_path, None)
+            if isinstance(data, dict):
+                self.entities = data.get("entities", {})
+                self.relationships = data.get("relationships", [])
+                logger.info(f"Loaded {len(self.entities)} entities, {len(self.relationships)} relationships")
 
     def _save_index(self):
         try:
-            tmp_path = f"{self.storage_path}.tmp.{os.getpid()}"
-            with open(tmp_path, 'w', encoding='utf-8') as f:
-                json.dump({
-                    "entities": self.entities,
-                    "relationships": self.relationships
-                }, f, ensure_ascii=False, indent=2)
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(tmp_path, self.storage_path)
+            from json_safe import atomic_write_json
+            atomic_write_json(self.storage_path, {
+                "entities": self.entities,
+                "relationships": self.relationships
+            })
         except Exception as e:
             logger.error(f"Failed to save entity index: {e}")
 

@@ -25,8 +25,8 @@ def add_admin():
             
         if user_id not in config["admins"]:
             config["admins"].append(user_id)
-            with open(CONFIG_FILE, 'w', encoding='utf-8') as f:
-                json.dump(config, f, indent=2)
+            from json_safe import atomic_write_json
+            atomic_write_json(CONFIG_FILE, config)
             print(f"✅ Success! User ID {user_id} added to admins.")
         else:
             print(f"ℹ️ User ID {user_id} is already an admin.")

@@ -7,6 +7,29 @@ from dotenv import load_dotenv
 # ==========================================
 load_dotenv()
 
+
+def _env_int(name, default):
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return int(raw.strip())
+    except ValueError:
+        print(f"⚠️ WARNING: {name}={raw!r} is not an integer; using default {default}.")
+        return default
+
+
+def _env_float(name, default):
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return float(raw.strip())
+    except ValueError:
+        print(f"⚠️ WARNING: {name}={raw!r} is not a number; using default {default}.")
+        return default
+
+
 # ==========================================
 # 🚦 AI TASK ROUTER Configuration
 # ==========================================
@@ -38,7 +61,7 @@ GEMINI_EMBEDDING_MODEL = os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-0
 #                               از base_url + api_key همان پروفایل می‌خواند.
 #
 # مقادیر حساس (کلید/آدرس) از .env خوانده می‌شوند تا در کد هاردکد نشوند.
-LLM_PROFILE = int(os.getenv("LLM_PROFILE", "1"))
+LLM_PROFILE = _env_int("LLM_PROFILE", 1)
 
 LLM_PROFILES = {
     # 1 = رایگان: SDK رسمی گوگل (وضعیت فعلی، دست‌نخورده)
@@ -103,10 +126,10 @@ ARVAN_GEMMA_BASE_URL = os.getenv("ARVAN_GEMMA_BASE_URL", "")
 EMBEDDING_PROVIDER = os.getenv("EMBEDDING_PROVIDER", "arvan").lower()
 
 # ابعاد بردار خروجی — باید با مدل سازگار باشد (bge-m3 = 1024)
-EMBEDDING_DIM = int(os.getenv("EMBEDDING_DIM", "1024"))
+EMBEDDING_DIM = _env_int("EMBEDDING_DIM", 1024)
 
 # اندازه‌ی batch برای embed دسته‌ای اسناد (سرعت ساخت ایندکس)
-EMBEDDING_BATCH_SIZE = int(os.getenv("EMBEDDING_BATCH_SIZE", "100"))
+EMBEDDING_BATCH_SIZE = _env_int("EMBEDDING_BATCH_SIZE", 100)
 
 # --- ArvanCloud AIaaS (OpenAI-compatible /v1/embeddings) ---
 # BASE_URL شامل توکن مسیر است و تا انتهای /v1 می‌رسد (نمونه: https://arvancloudai.ir/gateway/models/Bge-m3/<token>/v1)
@@ -123,25 +146,25 @@ ARVAN_EMBEDDING_MODEL = os.getenv("ARVAN_EMBEDDING_MODEL", "bge-m3")
 EADL_ENABLED = os.getenv("EADL_ENABLED", "1") == "1"
 EADL_INDEX_PATH = os.getenv("EADL_INDEX_PATH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "eadl_index"))
 # حداکثر تعداد اصلاحیه‌ی تزریقی به ازای هر سوال
-EADL_TOP_K = int(os.getenv("EADL_TOP_K", "3"))
+EADL_TOP_K = _env_int("EADL_TOP_K", 3)
 # حداقل شباهت معنایی (relevance score در بازه‌ی 0..1) برای واجد شرایط بودن یک اصلاحیه.
 # کالیبراسیون: bge-m3 برای جفت‌های واقعاً مرتبطِ فارسی (paraphrase) cosine ~0.70–0.85 می‌دهد؛
 # 0.70 تعادل خوبی است (مرتبط‌ها می‌آیند، بی‌ربط‌ها ~0.0–0.3 رد می‌شوند). با تست تأیید شد.
-EADL_SIM_THRESHOLD = float(os.getenv("EADL_SIM_THRESHOLD", "0.70"))
+EADL_SIM_THRESHOLD = _env_float("EADL_SIM_THRESHOLD", 0.70)
 # کیس‌های REVIEWED قدیمی‌تر از این تعداد روز از صف JSON هرس می‌شوند (دانش در eadl_index می‌ماند)
-EADL_CASE_RETENTION_DAYS = int(os.getenv("EADL_CASE_RETENTION_DAYS", "30"))
+EADL_CASE_RETENTION_DAYS = _env_int("EADL_CASE_RETENTION_DAYS", 30)
 # 🗳️ وزن‌دهی اجماع: اصلاحیه‌ای که حداقل این تعداد متخصصِ مستقل تأییدش کرده‌اند «معتبر» شمرده
 # می‌شود و با لحن قوی تزریق می‌شود؛ کمتر از آن = «نظر مقدماتی، با احتیاط» (ایمنی پزشکی).
-EADL_MIN_CONSENSUS = int(os.getenv("EADL_MIN_CONSENSUS", "2"))
+EADL_MIN_CONSENSUS = _env_int("EADL_MIN_CONSENSUS", 2)
 # دو اصلاحیه با شباهت معناییِ بالاتر از این آستانه، «هم‌موضوع» تلقی می‌شوند و به‌جای رکورد
 # تکراری، شمارنده‌ی تأیید (confirmations) همان رکورد بالا می‌رود (اجماع واقعی، نه تکرار).
-EADL_CONSENSUS_MATCH_THRESHOLD = float(os.getenv("EADL_CONSENSUS_MATCH_THRESHOLD", "0.85"))
+EADL_CONSENSUS_MATCH_THRESHOLD = _env_float("EADL_CONSENSUS_MATCH_THRESHOLD", 0.85)
 
 # ==========================================
 # 🖼️ ATLAS — Vision-to-Text Image Indexing
 # ==========================================
 # تصاویر استخراج‌شده‌ی اطلس اینجا ذخیره می‌شوند؛ image_path در متادیتای ایندکس می‌رود.
-ATLAS_IMAGES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "knowledge_base", "atlas_images")
+# ATLAS_IMAGES_DIR تعریف واحد: پایین‌تر در بخش RAG & KNOWLEDGE BASE (پس از تعریف KNOWLEDGE_BASE_DIR)
 # ماژولار: ارسالِ خودِ تصویرِ مرجعِ اطلس به کاربر هنگام پاسخ (فعلاً خاموش؛ برای فاز بعد).
 ATLAS_SEND_IMAGE_TO_USER = os.getenv("ATLAS_SEND_IMAGE_TO_USER", "0") == "1"
 
@@ -184,11 +207,18 @@ GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
 DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY")
 LLAMA_CLOUD_API_KEY = os.getenv("LLAMA_CLOUD_API_KEY")
-ADMIN_ID = int(os.getenv("ADMIN_ID", 0))
+ADMIN_ID = _env_int("ADMIN_ID", 0)
 _admin_list = os.getenv("ADMIN_USER_IDS", "")
 ADMIN_USER_IDS = [ADMIN_ID] if ADMIN_ID != 0 else []
 if _admin_list:
-    ADMIN_USER_IDS.extend([int(x.strip()) for x in _admin_list.split(",") if x.strip().isdigit()])
+    for _x in _admin_list.split(","):
+        _x = _x.strip()
+        if not _x:
+            continue
+        try:
+            ADMIN_USER_IDS.append(int(_x))
+        except ValueError:
+            print(f"⚠️ WARNING: ignoring non-numeric ADMIN_USER_IDS entry: {_x!r}")
 ADMIN_USER_IDS = list(set(ADMIN_USER_IDS))
 
 # ==========================================
@@ -199,10 +229,9 @@ CHROMA_DB_PATH = os.getenv("CHROMA_DB_PATH", os.path.join(BASE_DIR, "chroma_clin
 CHROMA_VISION_PATH = os.getenv("CHROMA_VISION_PATH", os.path.join(BASE_DIR, "chroma_vision"))
 FAISS_BRAIN_PATH = os.getenv("FAISS_BRAIN_PATH", os.path.join(BASE_DIR, "brain_index"))
 KNOWLEDGE_BASE_DIR = os.getenv("KNOWLEDGE_BASE_DIR", os.path.join(BASE_DIR, "knowledge_base"))
-ATLAS_IMAGES_DIR = os.path.join(KNOWLEDGE_BASE_DIR, "atlases")
+ATLAS_IMAGES_DIR = os.getenv("ATLAS_IMAGES_DIR", os.path.join(KNOWLEDGE_BASE_DIR, "atlas_images"))
 LOGS_DIR = os.path.join(BASE_DIR, "logs")
 PSL_PATH = os.getenv("PSL_PATH", os.path.join(BASE_DIR, "PSL"))
-EADL_INDEX_PATH = os.getenv("EADL_INDEX_PATH", os.path.join(BASE_DIR, "eadl_index"))
 
 # ==========================================
 # 💾 DATA FILE PATHS
@@ -232,12 +261,12 @@ SPECIALIZED_PROMPTS = {
 # 💾 CACHE (Redis)
 # =========================================
 REDIS_HOST = os.getenv("REDIS_HOST", "localhost")
-REDIS_PORT = int(os.getenv("REDIS_PORT", 6379))
-REDIS_DB = int(os.getenv("REDIS_DB", 0))
+REDIS_PORT = _env_int("REDIS_PORT", 6379)
+REDIS_DB = _env_int("REDIS_DB", 0)
 REDIS_PASSWORD = os.getenv("REDIS_PASSWORD", None)
 WEBHOOK_URL = os.getenv("WEBHOOK_URL", None)
 WEBAPP_URL = os.getenv("WEBAPP_URL", "").strip()
-PORT = int(os.getenv("PORT", 8443))
+PORT = _env_int("PORT", 8443)
 
 
 # ==========================================
@@ -264,7 +293,7 @@ if not ADMIN_SECRET:
         )
     ADMIN_SECRET = "dev-only-insecure-admin-secret"
     print("⚠️ WARNING: ADMIN_SECRET not set — using an insecure development placeholder. Set ADMIN_SECRET in .env before deploying.")
-ADMIN_DASHBOARD_PORT = int(os.getenv("ADMIN_DASHBOARD_PORT", "8080"))
+ADMIN_DASHBOARD_PORT = _env_int("ADMIN_DASHBOARD_PORT", 8080)
 
 # ==========================================
 # 🎨 TELEGRAM UI CONSTANTS

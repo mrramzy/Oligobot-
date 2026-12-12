@@ -4,10 +4,10 @@
  * Version: 1.0.0
  */
 
-const CACHE_NAME = 'oligobot-v1';
-const STATIC_CACHE = 'oligobot-static-v1';
-const DYNAMIC_CACHE = 'oligobot-dynamic-v1';
-const OFFLINE_CACHE = 'oligobot-offline-v1';
+const CACHE_NAME = 'oligobot-v2';
+const STATIC_CACHE = 'oligobot-static-v2';
+const DYNAMIC_CACHE = 'oligobot-dynamic-v2';
+const OFFLINE_CACHE = 'oligobot-offline-v2';
 
 // Assets to cache on install
 const STATIC_ASSETS = [
@@ -39,16 +39,7 @@ const STATIC_ASSETS = [
   '/offline.html'
 ];
 
-// API endpoints to cache with network-first strategy
-const API_CACHE_PATTERNS = [
-  /\/api\/v1\/query/,
-  /\/api\/v1\/analyze-image/,
-  /\/api\/v1\/user/,
-  /\/api\/v1\/subscription/
-];
-
 // Maximum cache sizes
-const MAX_DYNAMIC_CACHE = 50;
 const MAX_OFFLINE_QUEUE = 20;
 
 /**
@@ -110,9 +101,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Strategy 2: Network-first for API calls
+  // Strategy 2: API requests are never cached — they carry auth tokens and
+  // user data. Network only, with an offline fallback.
   if (isApiRequest(url)) {
-    event.respondWith(networkFirst(request, DYNAMIC_CACHE));
+    event.respondWith(networkOnlyNoStore(request));
     return;
   }
 
@@ -245,27 +237,12 @@ async function cacheFirst(request, cacheName) {
   }
 }
 
-async function networkFirst(request, cacheName) {
-  const cache = await caches.open(cacheName);
-
+async function networkOnlyNoStore(request) {
   try {
     const response = await fetch(request);
-    if (response.ok) {
-      // Limit cache size
-      const keys = await cache.keys();
-      if (keys.length >= MAX_DYNAMIC_CACHE) {
-        await cache.delete(keys[0]);
-      }
-      cache.put(request, response.clone());
-    }
+    // Explicitly avoid storing API responses in the cache.
     return response;
   } catch (err) {
-    console.log('[SW] Network failed, trying cache:', request.url);
-    const cached = await cache.match(request);
-    if (cached) {
-      return cached;
-    }
-    // Return offline fallback for API
     return new Response(JSON.stringify({
       error: 'offline',
       message: 'You are offline. Data will sync when connection restores.'
@@ -280,9 +257,10 @@ async function staleWhileRevalidate(request, cacheName) {
   const cache = await caches.open(cacheName);
   const cached = await cache.match(request);
 
+  const cacheable = !request.headers.get('authorization');
   const fetchPromise = fetch(request)
     .then((response) => {
-      if (response.ok) {
+      if (response.ok && cacheable) {
         cache.put(request, response.clone());
       }
       return response;
@@ -297,6 +275,17 @@ async function handleOfflinePost(request) {
     const response = await fetch(request);
     return response;
   } catch (err) {
+    // Never persist credentials into the offline queue; a request that needs
+    // auth will 401 when replayed later anyway.
+    if (request.headers.get('authorization') || request.headers.get('cookie')) {
+      return new Response(JSON.stringify({
+        error: 'offline',
+        message: 'آفلاین هستید؛ پس از اتصال مجدد دوباره تلاش کنید.'
+      }), {
+        status: 503,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
     // Queue for background sync
     await queueOfflineRequest(request);
     return new Response(JSON.stringify({
@@ -319,10 +308,17 @@ async function queueOfflineRequest(request) {
   }
 
   const body = await request.clone().text();
+  // Defensive: drop any credential-bearing headers before persisting
+  const safeHeaders = {};
+  for (const [k, v] of request.headers.entries()) {
+    if (!['authorization', 'cookie', 'proxy-authorization', 'x-auth-token'].includes(k.toLowerCase())) {
+      safeHeaders[k] = v;
+    }
+  }
   items.push({
     url: request.url,
     method: request.method,
-    headers: Object.fromEntries(request.headers.entries()),
+    headers: safeHeaders,
     body,
     timestamp: Date.now()
   });

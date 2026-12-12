@@ -389,7 +389,7 @@ class RAGSystem:
                 if all_docs:
                     # Rerank based on the generated keywords
                     rerank_query = f"{img_category} {img_keywords}" if img_keywords else "Medical Image"
-                    retrieved_docs = self._rerank_documents(all_docs, rerank_query, search_queries)
+                    retrieved_docs = await asyncio.to_thread(self._rerank_documents, all_docs, rerank_query, search_queries)
                     retrieved_docs = retrieved_docs[:5]
                 else:
                     retrieved_docs = []
@@ -397,9 +397,8 @@ class RAGSystem:
             elif mode in ["text", "document"]:
                 # Skip query refinement API for non-RAG intents (saves 2+ seconds)
                 intent_name = strategy.get("intent", "")
-                if intent_name in ("CASUAL", "IRRELEVANT"):
-                    search_queries = [user_query]
-                else:
+                refined_query = None
+                if intent_name not in ("CASUAL", "IRRELEVANT"):
                     # PARALLEL SEARCH STRATEGY (Cross-Domain Aware)
                     refined_query = await refine_search_query(user_query, chat_history)
 
@@ -465,7 +464,7 @@ class RAGSystem:
                 if golden_candidates:
                     # ✅ FIX: Use the English refined query for the Cross-Encoder so it matches the English textbooks!
                     rerank_q = search_queries[0] if search_queries else user_query
-                    reranked_docs = self._rerank_documents(golden_candidates, rerank_q, search_queries)
+                    reranked_docs = await asyncio.to_thread(self._rerank_documents, golden_candidates, rerank_q, search_queries)
                     # 📉 TOKEN OPTIMIZATION: Keep only top K docs after reranking
                     # This prevents sending too much context (e.g. 10 docs) to the LLM
                     retrieved_docs = reranked_docs[:RAG_MAX_DOCS]

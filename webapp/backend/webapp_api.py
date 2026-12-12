@@ -5,7 +5,7 @@ All WebApp backend endpoints for the Telegram PWA
 
 import json
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Dict, Any, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Body, UploadFile, File, Form, Header
@@ -203,7 +203,7 @@ async def health_check():
     return {
         "status": "healthy",
         "version": "10.0.0-beta",
-        "timestamp": datetime.utcnow().isoformat(),
+        "timestamp": datetime.now(timezone.utc).isoformat(),
         "services": {
             "rag": "ok",
             "eadl": "ok",

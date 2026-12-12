@@ -44,23 +44,14 @@ class UserMemoryStore:
     
     def _load(self) -> Dict[str, Any]:
         """Load memory data from disk."""
-        if os.path.exists(self.filepath):
-            try:
-                with open(self.filepath, 'r', encoding='utf-8') as f:
-                    return json.load(f)
-            except (json.JSONDecodeError, IOError) as e:
-                logger.warning(f"Failed to load user memory: {e}")
-        return {}
+        from json_safe import load_json_safe
+        return load_json_safe(self.filepath, {})
     
     def _save(self):
         """Save memory data to disk atomically."""
         try:
-            tmp_path = f"{self.filepath}.tmp"
-            with open(tmp_path, 'w', encoding='utf-8') as f:
-                json.dump(self._data, f, ensure_ascii=False, indent=2)
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(tmp_path, self.filepath)
+            from json_safe import atomic_write_json
+            atomic_write_json(self.filepath, self._data)
         except Exception as e:
             logger.error(f"Failed to save user memory: {e}")
     

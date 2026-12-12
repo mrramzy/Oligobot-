@@ -35,7 +35,7 @@ class EntityGraph:
 
         matched: List[Dict[str, Any]] = []
         q_lower = query.lower()
-        for eid, edata in list(extractor.entities.items())[:2000]:
+        for eid, edata in extractor.entities.items():
             name = str(edata.get("name", ""))
             if name and name.lower() in q_lower:
                 matched.append({

@@ -20,13 +20,15 @@ from ai_models import (
 )
 
 
-async def generate_response(user_id: int, api_payload: list, admin_id: int, model: str = None) -> str:
+async def generate_response(user_id: int, api_payload: list, admin_id: int, model: str = None, _fallback: bool = False) -> str:
     """
     Safe model caller with retry and error handling.
-    Supports 3 models: OpenAI, Gemini, DeepSeek
+    Supports 3 models: OpenAI, Gemini, DeepSeek.
+    _fallback is internal: set when auto-switching providers so the fallback happens at most once.
     """
     max_retries = 3
     delay = 2
+    active_model = "unknown"
 
     for attempt in range(max_retries):
         try:
@@ -197,23 +199,29 @@ async def generate_response(user_id: int, api_payload: list, admin_id: int, mode
                 pass  # Continue to retries
 
             if attempt == max_retries - 1:
-                if active_model == "gemini" and _profile_uses_openai_compat():
-                    print(f"🔄 ArvanCloud failed completely. Auto-switching to Google SDK (free) for this request...")
-                    return await generate_response(user_id, api_payload, admin_id, model="gemini_sdk")
-                elif active_model != "gemini":
-                    print(f"🔄 {active_model} failed completely. Auto-switching to Gemini for this request...")
-                    return await generate_response(user_id, api_payload, admin_id, model="gemini")
+                if not _fallback:
+                    if active_model == "gemini" and _profile_uses_openai_compat():
+                        target = "gemini_sdk"
+                    elif active_model != "gemini":
+                        target = "gemini"
+                    else:
+                        target = None
+                    if target:
+                        print(f"🔄 {active_model} failed completely. Auto-switching to {target} for this request...")
+                        return await generate_response(user_id, api_payload, admin_id, model=target, _fallback=True)
 
                 return "⏳ ترافیک بالا، لطفاً بعداً تلاش کنید."
 
     return "⛔ خطای نامشخص سیستم."
 
 
-async def generate_response_stream(user_id: int, api_payload: list, admin_id: int, model: str = None) -> AsyncGenerator[str, None]:
+async def generate_response_stream(user_id: int, api_payload: list, admin_id: int, model: str = None, _fallback: bool = False) -> AsyncGenerator[str, None]:
     """
     Streaming version of generate_response.
     Yields chunks of text as they are generated.
+    _fallback is internal: set when auto-switching providers so the fallback happens at most once.
     """
+    active_model = "unknown"
     try:
         is_vision = isinstance(api_payload, list) and any(isinstance(part, Image.Image) for part in api_payload)
 
@@ -351,15 +359,17 @@ async def generate_response_stream(user_id: int, api_payload: list, admin_id: in
 
     except Exception as e:
         print(f"⚠️ Streaming Error ({active_model}): {e}")
-        if active_model == "gemini" and _profile_uses_openai_compat():
-            print(f"🔄 ArvanCloud streaming failed. Auto-switching to Google SDK (free) stream...")
-            async for chunk in generate_response_stream(user_id, api_payload, admin_id, model="gemini_sdk"):
-                yield chunk
-            return
-        elif active_model != "gemini":
-            print(f"🔄 {active_model} streaming failed. Auto-switching to Gemini stream...")
-            async for chunk in generate_response_stream(user_id, api_payload, admin_id, model="gemini"):
-                yield chunk
-            return
+        if not _fallback:
+            if active_model == "gemini" and _profile_uses_openai_compat():
+                target = "gemini_sdk"
+            elif active_model != "gemini":
+                target = "gemini"
+            else:
+                target = None
+            if target:
+                print(f"🔄 {active_model} streaming failed. Auto-switching to {target} stream...")
+                async for chunk in generate_response_stream(user_id, api_payload, admin_id, model=target, _fallback=True):
+                    yield chunk
+                return
 
-        yield f"⛔ خطا در تولید پاسخ: {str(e)}"
+        yield "⛔ خطا در تولید پاسخ. لطفاً بعداً تلاش کنید."

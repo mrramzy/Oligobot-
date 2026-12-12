@@ -3,7 +3,9 @@
 Centralized retry/backoff utilities for all external API calls.
 Uses tenacity for consistent retry policies across the codebase.
 """
+import asyncio
 import logging
+import re
 from functools import wraps
 from tenacity import (
     retry,
@@ -16,20 +18,66 @@ from tenacity import (
 logger = logging.getLogger(__name__)
 
 
+# HTTP status codes that are worth retrying (transient / server-side).
+_RETRYABLE_STATUS = {408, 409, 425, 429, 500, 502, 503, 504}
+# Matches a bare numeric code on word boundaries, never inside "1500" or "5000".
+_CODE_RE = re.compile(r"\b(408|409|425|429|500|502|503|504)\b")
+_KEYWORDS = (
+    "quota", "resource_exhausted", "resourceexhausted", "rate limit", "ratelimit",
+    "too many requests", "timeout", "timed out", "connection", "temporarily unavailable",
+    "overloaded", "service unavailable", "internal server error", "bad gateway",
+)
+_QUOTA_KEYWORDS = ("quota", "resource_exhausted", "resourceexhausted",
+                   "rate limit", "ratelimit", "too many requests")
+
+
+def _extract_status(error):
+    """Best-effort structured HTTP status extraction from common exception shapes."""
+    for attr in ("status_code", "status", "code"):
+        v = getattr(error, attr, None)
+        if isinstance(v, bool):  # bool is a subclass of int; skip
+            continue
+        if isinstance(v, int):
+            return v
+        if isinstance(v, str):
+            m = re.search(r"\d{3}", v)
+            if m:
+                iv = int(m.group())
+                if 100 <= iv <= 599:
+                    return iv
+    resp = getattr(error, "response", None)
+    if resp is not None:
+        v = getattr(resp, "status_code", None)
+        if isinstance(v, int):
+            return v
+    return None
+
+
 def _is_retryable_error(error):
     """Check if an error is retryable (quota, rate limit, connection, server)."""
-    if isinstance(error, (ConnectionError, TimeoutError)):
+    if isinstance(error, (ConnectionError, TimeoutError, asyncio.TimeoutError)):
         return True
-    error_str = str(error).lower()
-    retryable_codes = ["429", "quota", "resource_exhausted", "rate limit",
-                       "500", "502", "503", "504", "timeout", "connection"]
-    return any(code in error_str for code in retryable_codes)
+    status = _extract_status(error)
+    if status is not None:
+        return status in _RETRYABLE_STATUS or status >= 500
+    s = str(error).lower()
+    if any(k in s for k in _KEYWORDS):
+        return True
+    return bool(_CODE_RE.search(s))
 
 
 def _is_quota_error(error):
     """Check if an error is a quota/rate limit error."""
-    error_str = str(error).lower()
-    return any(code in error_str for code in ["429", "quota", "resource_exhausted", "rate limit"])
+    status = _extract_status(error)
+    if status == 429:
+        return True
+    if status is not None and status != 429:
+        # Structured, and not 429: not a quota error (but may still be retryable 5xx).
+        return False
+    s = str(error).lower()
+    if any(k in s for k in _QUOTA_KEYWORDS):
+        return True
+    return bool(re.search(r"\b429\b", s))
 
 
 def gemini_retry(func):

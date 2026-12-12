@@ -94,3 +94,8 @@ Thumbs.db
 # WebApp runtime data (uploads, payments, preferences, feedback)
 webapp/data/
 user_profiles.json
+
+# Private knowledge pipeline (kept locally, never committed/published)
+PSL/
+clinical_rag/
+docs/SESSION_REPORT_*.md

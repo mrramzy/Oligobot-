@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install fastapi uvicorn pydantic pydantic-settings \
+            python-multipart python-dotenv "python-jose[cryptography]" httpx pytest pytest-asyncio
+
+      - name: Compile all modules (syntax gate)
+        run: |
+          python -m compileall -q config.py rag_engine.py generation.py retry_utils.py \
+            json_safe.py user_manager.py user_memory.py eadl_manager.py entity_extractor.py \
+            webapp/backend webapp/core webapp/services
+
+      - name: Run webapp test suite
+        env:
+          ENVIRONMENT: development
+          WEBAPP_DEV_LOGIN: "true"
+          JWT_SECRET_KEY: ci-only-test-secret
+        run: |
+          python -m pytest webapp/tests -q

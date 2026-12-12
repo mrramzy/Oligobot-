@@ -6,12 +6,11 @@
 document.addEventListener('alpine:init', () => {
   Alpine.data('streamingResponse', () => ({
     // State
-    eventSource: null,
+    abortController: null,
     isConnected: false,
     isCompleted: false,
     buffer: '',
     messageId: null,
-    abortSignal: null,
 
     // Configuration
     reconnectAttempts: 0,
@@ -38,7 +37,7 @@ document.addEventListener('alpine:init', () => {
      * @param {Function} options.onComplete - Callback on completion
      * @param {Function} options.onError - Callback on error
      */
-    startStream({ url, messageId, onMessage, onComplete, onError, headers = {} }) {
+    async startStream({ url, messageId, onMessage, onComplete, onError, headers = {} }) {
       this.stopStream(); // Stop any existing stream
 
       this.messageId = messageId;
@@ -49,93 +48,92 @@ document.addEventListener('alpine:init', () => {
       this.onError = onError;
       this.reconnectAttempts = 0;
 
-      // Create abort controller for cleanup
+      // The JWT travels in the Authorization header (never in the URL, so it
+      // does not end up in access logs / browser history). AbortController
+      // replaces EventSource's close() for cancellation.
       const controller = new AbortController();
-      this.abortSignal = controller.signal;
-
-      // Build URL with token if needed
-      const streamUrl = new URL(url, window.location.origin);
-      if (headers['Authorization']) {
-        streamUrl.searchParams.set('token', headers['Authorization'].replace('Bearer ', ''));
-      }
+      this.abortController = controller;
 
       try {
-        this.eventSource = new EventSource(streamUrl.toString(), { withCredentials: true });
+        const response = await fetch(url, {
+          method: 'GET',
+          headers: { ...headers, 'Accept': 'text/event-stream' },
+          credentials: 'same-origin',
+          signal: controller.signal
+        });
 
-        this.eventSource.onopen = () => {
-          this.isConnected = true;
-          this.reconnectAttempts = 0;
-        };
+        if (!response.ok) {
+          this.handleError(new Error(`خطا در دریافت پاسخ (${response.status})`));
+          return;
+        }
 
-        this.eventSource.onmessage = (event) => {
-          if (this.abortSignal?.aborted) return;
+        this.isConnected = true;
+        this.reconnectAttempts = 0;
 
-          try {
-            const data = JSON.parse(event.data);
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let sseBuffer = '';
 
-            switch (data.type) {
-              case 'token':
-                this.buffer += data.content || '';
-                if (this.onMessage) this.onMessage(data.content || '', this.buffer);
-                break;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (controller.signal.aborted) return;
+          sseBuffer += decoder.decode(value, { stream: true });
 
-              case 'complete':
-                this.isCompleted = true;
-                this.handleComplete(data);
-                break;
-
-              case 'error':
-                this.isCompleted = true;
-                this.handleError(new Error(data.message || data.content || 'خطا در استریم'));
-                break;
-
-              case 'metadata':
-                if (this.onMessage) this.onMessage('', '', data.meta);
-                break;
-            }
-          } catch (e) {
-            this.buffer += event.data;
-            if (this.onMessage) this.onMessage(event.data, this.buffer);
+          let sep;
+          while ((sep = sseBuffer.indexOf('\n\n')) !== -1) {
+            const rawEvent = sseBuffer.slice(0, sep);
+            sseBuffer = sseBuffer.slice(sep + 2);
+            this.handleSseEvent(rawEvent);
+            if (this.isCompleted) return;
           }
-        };
+        }
 
-        this.eventSource.onerror = (err) => {
-          if (this.abortSignal?.aborted || this.isCompleted) {
-            if (this.eventSource) {
-              this.eventSource.close();
-              this.eventSource = null;
-            }
-            return;
-          }
-
-          this.isConnected = false;
-
-          if (this.eventSource?.readyState === EventSource.CLOSED) {
-            if (this.reconnectAttempts < this.maxReconnectAttempts) {
-              this.reconnectAttempts++;
-              setTimeout(() => this.reconnect(url, headers), this.reconnectDelay * this.reconnectAttempts);
-            } else {
-              this.handleError(new Error('اتصال قطع شد. لطفاً مجدداً تلاش کنید.'));
-            }
-          }
-        };
+        if (!this.isCompleted) {
+          this.handleError(new Error('اتصال استریم به پایان رسید'));
+        }
       } catch (err) {
+        if (controller.signal.aborted) return;
         this.handleError(err);
       }
     },
 
-    reconnect(url, headers) {
-      if (this.abortSignal?.aborted) return;
-      this.startStream({ url, messageId: this.messageId, onMessage: this.onMessage, onComplete: this.onComplete, onError: this.onError, headers });
+    handleSseEvent(rawEvent) {
+      const dataLine = rawEvent.split('\n').find((l) => l.startsWith('data:'));
+      if (!dataLine) return;
+      const payload = dataLine.slice(5).trim();
+      let data;
+      try {
+        data = JSON.parse(payload);
+      } catch (e) {
+        this.buffer += payload;
+        if (this.onMessage) this.onMessage(payload, this.buffer);
+        return;
+      }
+
+      switch (data.type) {
+        case 'token':
+          this.buffer += data.content || '';
+          if (this.onMessage) this.onMessage(data.content || '', this.buffer);
+          break;
+        case 'complete':
+          this.isCompleted = true;
+          this.handleComplete(data);
+          break;
+        case 'error':
+          this.isCompleted = true;
+          this.handleError(new Error(data.message || data.content || 'خطا در استریم'));
+          break;
+        case 'metadata':
+          if (this.onMessage) this.onMessage('', '', data.meta);
+          break;
+      }
     },
 
     handleComplete(data) {
       const finalContent = this.buffer || data.content || data.meta?.content || '';
       const onCompleteCb = this.onComplete;
-      if (this.eventSource) {
-        this.eventSource.close();
-        this.eventSource = null;
-      }
+      this.abortController = null;
       this.isConnected = false;
       this.cleanup();
 
@@ -151,10 +149,7 @@ document.addEventListener('alpine:init', () => {
 
     handleError(error) {
       const onErrorCb = this.onError;
-      if (this.eventSource) {
-        this.eventSource.close();
-        this.eventSource = null;
-      }
+      this.abortController = null;
       this.isConnected = false;
       this.cleanup();
 
@@ -164,20 +159,16 @@ document.addEventListener('alpine:init', () => {
     },
 
     stopStream() {
-      if (this.eventSource) {
-        this.eventSource.close();
-        this.eventSource = null;
-      }
-      if (this.abortSignal) {
-        // Can't abort EventSource, but we can track it
+      if (this.abortController) {
+        this.abortController.abort();
+        this.abortController = null;
       }
       this.isConnected = false;
       this.cleanup();
     },
 
     cleanup() {
-      this.eventSource = null;
-      this.abortSignal = null;
+      this.abortController = null;
       this.buffer = '';
       this.onMessage = null;
       this.onComplete = null;

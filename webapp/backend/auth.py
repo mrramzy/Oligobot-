@@ -8,9 +8,9 @@ import hashlib
 import hmac
 import json
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional, Dict, Any
-from urllib.parse import parse_qsl, unquote
+from urllib.parse import parse_qsl
 
 from fastapi import HTTPException, Depends, Request, Header, Query
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
@@ -103,7 +103,7 @@ def validate_init_data(init_data: str) -> InitData:
 
     try:
         # Parse the init data
-        parsed = dict(parse_qsl(init_data, strict_parsing=True))
+        parsed = dict(parse_qsl(init_data, strict_parsing=True, keep_blank_values=True))
 
         # Extract hash
         received_hash = parsed.pop('hash', None)
@@ -111,8 +111,11 @@ def validate_init_data(init_data: str) -> InitData:
             raise HTTPException(status_code=401, detail="Missing hash in initData")
 
         # Build data-check-string (sorted alphabetically by key)
+        # parse_qsl already percent-decodes values exactly once; keep them as-is.
+        # (A second unquote() here double-decoded values and broke valid logins
+        # when user data contained percent signs.)
         data_check_string = '\n'.join(
-            f"{key}={unquote(value)}"
+            f"{key}={value}"
             for key, value in sorted(parsed.items())
         )
 
@@ -202,13 +205,13 @@ def create_access_token(data: Dict[str, Any], expires_delta: Optional[timedelta]
     to_encode = data.copy()
 
     if expires_delta:
-        expire = datetime.utcnow() + expires_delta
+        expire = datetime.now(timezone.utc) + expires_delta
     else:
-        expire = datetime.utcnow() + timedelta(hours=JWT_EXPIRATION_HOURS)
+        expire = datetime.now(timezone.utc) + timedelta(hours=JWT_EXPIRATION_HOURS)
 
     to_encode.update({
         "exp": expire,
-        "iat": datetime.utcnow(),
+        "iat": datetime.now(timezone.utc),
         "type": "access"
     })
 
@@ -220,10 +223,10 @@ def create_access_token(data: Dict[str, Any], expires_delta: Optional[timedelta]
 def create_refresh_token(data: Dict[str, Any]) -> str:
     """Create JWT refresh token (longer expiry)"""
     to_encode = data.copy()
-    expire = datetime.utcnow() + timedelta(days=30)
+    expire = datetime.now(timezone.utc) + timedelta(days=30)
     to_encode.update({
         "exp": expire,
-        "iat": datetime.utcnow(),
+        "iat": datetime.now(timezone.utc),
         "type": "refresh"
     })
     if _HAS_JOSE:
@@ -259,7 +262,7 @@ def decode_refresh_token(token: str) -> Optional[TokenData]:
 def is_token_near_expiry(token_data: TokenData, threshold_minutes: int = REFRESH_THRESHOLD_MINUTES) -> bool:
     """Check if token is near expiry"""
     exp_timestamp = token_data.exp
-    now_timestamp = int(datetime.utcnow().timestamp())
+    now_timestamp = int(datetime.now(timezone.utc).timestamp())
     return (exp_timestamp - now_timestamp) < (threshold_minutes * 60)
 
 

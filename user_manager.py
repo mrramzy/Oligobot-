@@ -24,28 +24,27 @@ class UserManager:
         self.load()
 
     def load(self):
-        if os.path.exists(self.filename):
-            try:
-                with open(self.filename, 'r', encoding='utf-8') as f:
-                    raw_data = json.load(f)
-                    self.data = {int(uid): data for uid, data in raw_data.items()}
-                    print(f"✅ Loaded {len(self.data)} user profiles")
-            except Exception as e:
-                print(f"❌ Error loading profiles: {e}")
-                self.data = {}
-        else:
-            print(f"📄 File {self.filename} not yet created")
+        from json_safe import load_json_safe
+        raw_data = load_json_safe(self.filename, None)
+        if raw_data is None:
+            if not os.path.exists(self.filename):
+                print(f"📄 File {self.filename} not yet created")
+            else:
+                print("⚠️ Could not load user profiles (see log); starting empty — original file was backed up.")
             self.data = {}
+        else:
+            try:
+                self.data = {int(uid): data for uid, data in raw_data.items()}
+                print(f"✅ Loaded {len(self.data)} user profiles")
+            except (ValueError, AttributeError) as e:
+                print(f"❌ Error parsing profiles: {e}")
+                self.data = {}
 
     def save(self):
         try:
             json_data = {str(uid): data for uid, data in self.data.items()}
-            tmp_path = f"{self.filename}.tmp.{os.getpid()}"
-            with open(tmp_path, 'w', encoding='utf-8') as f:
-                json.dump(json_data, f, ensure_ascii=False, indent=2)
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(tmp_path, self.filename)
+            from json_safe import atomic_write_json
+            atomic_write_json(self.filename, json_data)
             self._dirty = False
         except Exception as e:
             print(f"❌ Error saving profiles: {e}")
