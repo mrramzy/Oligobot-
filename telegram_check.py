@@ -16,6 +16,30 @@ async def version_command(update, context=None):
         await msg.reply_text(f"✅ OLIGOBOT {VERSION}\nارتباط آزمایشی تلگرام برقرار است.")
 
 
+async def stop_bot_command(update, context):
+    """Request graceful shutdown from a private chat with a configured admin."""
+    from config import ADMIN_USER_IDS
+
+    message = update.effective_message
+    user = update.effective_user
+    if not message or message.chat.type != "private" or not user or user.id not in ADMIN_USER_IDS:
+        return
+
+    key = "stop_bot_confirmation_expires"
+    if context.args != ["confirm"]:
+        await message.reply_text("برای خاموش کردن الیگوبات تا یک دقیقه /stopbot confirm را بفرست.")
+        context.user_data[key] = time.monotonic() + 60
+        return
+
+    deadline = context.user_data.pop(key, 0)
+    if time.monotonic() >= deadline:
+        await message.reply_text("ابتدا /stopbot را دوباره بفرست.")
+        return
+
+    await message.reply_text("الیگوبات در حال خاموش شدن است.")
+    context.application.stop_running()
+
+
 async def check(seconds=900):
     from config import ADMIN_USER_IDS, TELEGRAM_TOKEN
     if not ADMIN_USER_IDS or not TELEGRAM_TOKEN:

@@ -1,3 +1,9 @@
+## 10.5 — Telegram streaming and Windows controls
+
+- I fixed diagnostic streaming so Telegram edits the existing preview when the response completes and sends only the remaining parts of a long answer. Provider network reads and rate-limited preview edits run independently.
+- I added a private admin shutdown command with a one-minute confirmation and a Windows desktop launcher that prevents duplicate shortcut launches.
+- I verified 84 tests in the lightweight environment. The optional FAISS integration test was skipped there. Revert this change to restore the previous Telegram delivery flow.
+
 ## 10.5 — Multi-query evidence fusion
 
 - Shared text, document and vision retrieval now fuses distinct query result rankings with RRF and retains separate citation locations for matching text. A failed query contributes no candidates.

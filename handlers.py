@@ -11,7 +11,7 @@ import asyncio
 import structlog
 from telegram import Update, ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton
 from telegram.constants import ChatAction, ParseMode
-from telegram.error import BadRequest, TelegramError
+from telegram.error import TelegramError
 from telegram.ext import ContextTypes
 
 # Local Imports
@@ -30,7 +30,6 @@ from utils import (
     extract_text_from_file,
     sanitize_for_llm,
     get_time_metadata,
-    safe_markdown_partial,
 )
 from intent_manager import intent_manager, Intent
 from feedback_handlers import show_expert_dashboard, handle_eadl_callback
@@ -410,42 +409,19 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 intent=detected_intent, career_context=career_ctx
             )
             
-            final_answer, processing_msg = await stream_response(
-                update, context, response_stream,
-                InputValidator(),
+            final_answer = await stream_response(
+                update, response_stream, InputValidator(),
                 context.bot_data["rag_system"].citation_manager,
-                retrieved_docs, show_references,
-                detected_intent, eadl, user_id, text, augmented_text
+                retrieved_docs, show_references, reply_markup=MAIN_KEYBOARD,
             )
 
-            if processing_msg and len(final_answer.encode("utf-16-le")) > 8192:
-                try:
-                    await processing_msg.delete()
-                except Exception:
-                    pass
-                processing_msg = None
-            if detected_intent == Intent.DIAGNOSTIC:
-                if processing_msg:
-                    try:
-                        await processing_msg.delete()
-                    except Exception:
-                        pass
-                await send_smart_message(update, final_answer, reply_markup=MAIN_KEYBOARD)
-
-                if eadl:
-                    await eadl.submit_case(
-                        user_id, text, final_answer,
-                        eadl_meta.get("domain", "general"),
-                        eadl_meta.get("keywords", []),
-                        eadl_meta,
-                    )
-            elif processing_msg:
-                try:
-                    await processing_msg.edit_text(final_answer, parse_mode=ParseMode.MARKDOWN)
-                except Exception:
-                    await send_smart_message(update, final_answer, reply_markup=MAIN_KEYBOARD)
-            else:
-                await send_smart_message(update, final_answer, reply_markup=MAIN_KEYBOARD)
+            if detected_intent == Intent.DIAGNOSTIC and eadl:
+                await eadl.submit_case(
+                    user_id, text, final_answer,
+                    eadl_meta.get("domain", "general"),
+                    eadl_meta.get("keywords", []),
+                    eadl_meta,
+                )
 
             await update_history(user_id, "user", augmented_text)
             await update_history(user_id, "assistant", final_answer)

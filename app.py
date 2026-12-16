@@ -57,7 +57,7 @@ from redis_cache import RAGCache
 # --- SUPPORTING MODULE IMPORTS ---
 # These provide specific, encapsulated functionalities.
 import handlers
-from telegram_check import version_command
+from telegram_check import stop_bot_command, version_command
 from feedback_handlers import handle_eadl_callback # ✅ Import Dashboard Handler
 from user_manager import UserManager
 from case_memory import CaseMemoryStore
@@ -301,6 +301,7 @@ if __name__ == '__main__':
     # Register all handlers
     app.add_handler(CommandHandler('start', handlers.start))
     app.add_handler(CommandHandler('test105', version_command))
+    app.add_handler(CommandHandler('stopbot', stop_bot_command))
     app.add_handler(CommandHandler('webapp', handlers.handle_webapp_command))
     app.add_handler(CommandHandler('new', handlers.handle_new_command))
     app.add_handler(CommandHandler('setname', handlers.handle_setname_command))

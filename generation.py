@@ -219,6 +219,14 @@ async def generate_response(user_id: int, api_payload: list, admin_id: int, mode
     return "⛔ خطای نامشخص سیستم."
 
 
+async def _iterate_provider_stream(stream):
+    """Keep synchronous SDK network reads off the asyncio event loop."""
+    iterator = iter(stream)
+    end = object()
+    while (chunk := await asyncio.to_thread(next, iterator, end)) is not end:
+        yield chunk
+
+
 async def generate_response_stream(user_id: int, api_payload: list, admin_id: int, model: str = None, _fallback: bool = False) -> AsyncGenerator[str, None]:
     """
     Streaming version of generate_response.
@@ -250,7 +258,7 @@ async def generate_response_stream(user_id: int, api_payload: list, admin_id: in
                 )
             )
 
-            for chunk in stream:
+            async for chunk in _iterate_provider_stream(stream):
                 if chunk.choices[0].delta.content:
                     yield chunk.choices[0].delta.content
 
@@ -287,7 +295,7 @@ async def generate_response_stream(user_id: int, api_payload: list, admin_id: in
             else:
                 response = await asyncio.to_thread(_gemini_generate, client, target_model_name, api_payload, stream=True)
 
-            for chunk in response:
+            async for chunk in _iterate_provider_stream(response):
                 try:
                     if chunk.text:
                         yield chunk.text
@@ -312,7 +320,7 @@ async def generate_response_stream(user_id: int, api_payload: list, admin_id: in
                     stream=True,
                 )
             )
-            for chunk in stream:
+            async for chunk in _iterate_provider_stream(stream):
                 if chunk.choices and chunk.choices[0].delta.content:
                     yield chunk.choices[0].delta.content
             return
@@ -349,7 +357,7 @@ async def generate_response_stream(user_id: int, api_payload: list, admin_id: in
             else:
                 response = await asyncio.to_thread(_gemini_generate, client, target_model_name, gemini_payload, stream=True)
 
-            for chunk in response:
+            async for chunk in _iterate_provider_stream(response):
                 try:
                     if chunk.text:
                         yield chunk.text
