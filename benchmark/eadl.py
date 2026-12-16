@@ -48,7 +48,7 @@ async def run(args):
     guide = args.guide.read_text(encoding="utf-8").strip()
     if not guide or len(guide) > 2000:
         raise ValueError("Use a general morphology guide of 1 to 2000 characters")
-    sample = load_sample(args.root, args.per_class, args.seed)
+    sample = load_sample(args.root, args.per_class, args.seed, split=args.split)
     engine = RAGSystem()
     strategy = dict(use_rag=True, mode="image", intent="DIAGNOSTIC", show_references=False)
 
@@ -69,10 +69,12 @@ async def run(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("root", type=Path, help="Separate labeled train folder without visible labels")
+    parser.add_argument("root", type=Path, help="Labeled split folder without visible labels")
     parser.add_argument("guide", type=Path, help="Reviewed guidance with no case details or labels from the study set")
+    parser.add_argument("--split", choices=("train", "val"), default="train",
+                        help="Use val only for a frozen EADL evaluation")
     parser.add_argument("--per-class", type=int, default=2)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--live", required=True, action="store_true",
-                        help="Send authorized de-identified train images and the guide to the configured API")
+                        help="Send authorized de-identified evaluation images and the guide to the configured API")
     print(json.dumps(asyncio.run(run(parser.parse_args())), indent=2))

@@ -17,7 +17,7 @@ from ai_models import (
     _image_to_data_url, _gemini_client, _gemini_generate
 )
 from retry_utils import openai_retry, gemini_retry
-from eadl_image_memory import extend_vision_prompt, observations
+from eadl_image_memory import extend_vision_prompt, hematology_vision_prompt, observations
 
 # Compact domain prompts — keep under 150 tokens each
 _DOMAIN_PROMPTS = {
@@ -71,7 +71,8 @@ async def analyze_image_for_rag(image_data, expected_category: str = None) -> di
         prompt = _build_vision_prompt(expected_category)
         collect_morphology = EADL_ENABLED and EADL_IMAGE_SHADOW and expected_category in (None, "HEMATOLOGY")
         if collect_morphology:
-            prompt = extend_vision_prompt(prompt)
+            prompt = (hematology_vision_prompt() if expected_category == "HEMATOLOGY"
+                      else extend_vision_prompt(prompt))
         active_model = ROUTER["vision"]
 
         if active_model == "openai":

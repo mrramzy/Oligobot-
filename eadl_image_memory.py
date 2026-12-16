@@ -1,5 +1,6 @@
 """Match reviewed morphology criteria without exposing notes to generation."""
 import json
+import re
 
 FEATURES = {
     "nuclear_shape": ("bilobed", "multilobed", "round", "kidney_shaped"),
@@ -20,11 +21,35 @@ def extend_vision_prompt(prompt):
     )
 
 
+def hematology_vision_prompt():
+    """Elicit directly observed features of a central cell, including normal findings."""
+    schema = {"category": "HEMATOLOGY", "keywords": "", "findings": "",
+              "morphology": {key: "unknown" for key in FEATURES}}
+    options = "\n".join(f"{key}: {' | '.join(values)} | unknown"
+                        for key, values in FEATURES.items())
+    return (
+        "Inspect the most central visible white blood cell in this microscope image. "
+        "Assess each feature separately, including normal morphology. Use the option code "
+        "exactly as written. Use unknown if a feature cannot be resolved or none of the "
+        "options fits. If this is not a hematology image, mark category OTHER and leave all "
+        "features unknown. Do not infer a feature from the suspected cell class.\n"
+        + options + "\n"
+        + "Return only JSON with the following keys. Describe visible findings briefly.\n"
+        + json.dumps(schema)
+    )
+
+
 def observations(raw):
     if not isinstance(raw, dict):
         return {}
-    return {key: raw[key] for key, allowed in FEATURES.items()
-            if raw.get(key) in allowed}
+    observed = {}
+    for key, allowed in FEATURES.items():
+        value = raw.get(key)
+        if isinstance(value, str):
+            value = re.sub(r"[ -]+", "_", value.strip().lower())
+            if value in allowed:
+                observed[key] = value
+    return observed
 
 
 def parse_guide(comment):

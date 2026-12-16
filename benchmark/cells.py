@@ -20,10 +20,10 @@ QUESTION = ("لام خون محیطی. سلول سفید مرکزی را فقط 
             + ", ".join(LABELS) + ". اگر تصویر کافی نیست unknown بنویس.")
 
 
-def load_sample(root, n, seed):
+def load_sample(root, n, seed, *, split="train"):
     root = root.resolve()
-    if root.name.lower() != "train" or n < 2:
-        raise ValueError("Provide the train directory and at least two samples per class")
+    if split not in {"train", "val"} or root.name.lower() != split or n < 2:
+        raise ValueError(f"Provide the {split} directory and at least two samples per class")
     rng = random.Random(seed)
     seen = set()
     sample = []

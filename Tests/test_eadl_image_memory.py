@@ -58,3 +58,12 @@ def test_vision_schema_includes_morphology_fields():
     assert schema["category"] == "HEMATOLOGY"
     assert schema["morphology"] == {"nuclear_shape": None, "granules": None, "cytoplasm": None}
     assert "coarse_orange_red" in prompt
+
+
+def test_focused_prompt_preserves_unknowns_and_canonicalizes_spacing():
+    from eadl_image_memory import hematology_vision_prompt
+
+    schema = json.loads(hematology_vision_prompt().splitlines()[-1])
+    assert observations(schema["morphology"]) == {}
+    assert observations({"nuclear_shape": " BILOBED ", "granules": "coarse-orange red",
+                         "cytoplasm": "not narrow blue rim"}) == FEATURES
