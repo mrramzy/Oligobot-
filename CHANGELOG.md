@@ -1,3 +1,9 @@
+## 10.5 — Multi-query evidence fusion
+
+- Shared text, document and vision retrieval now fuses distinct query result rankings with RRF and retains separate citation locations for matching text. A failed query contributes no candidates.
+- Compared both orderings on the full laptop FAISS/BM25 index. Persian-first hit@5 increased from 9/10 to 10/10. English-first hit@5 stayed 10/10 and hit@1 fell from 10/10 to 9/10. This benchmark uses target terms before grouping and reranking.
+- Verified a private backup, 78 suite tests in the lightweight environment and the optional FAISS regression in the full environment. Revert 09fa88f to restore concatenation. No index migration.
+
 ## 10.5 — Reference library and citation metadata
 
 - Added a read-only PDF inventory with SHA-256 comparisons and a reference onboarding plan. Verified eight distinct PDFs on the laptop and listed four PDFs in the matching Drive folder.
