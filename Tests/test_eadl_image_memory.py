@@ -1,6 +1,6 @@
 import json
 
-from eadl_image_memory import match_reviewed_guides, observations, parse_guide
+from eadl_image_memory import extend_vision_prompt, match_reviewed_guides, observations, parse_guide
 
 FEATURES = {"nuclear_shape": "bilobed", "granules": "coarse_orange_red"}
 COMMENT = json.dumps({"requires": FEATURES, "guidance": "Verify the shape and staining."})
@@ -50,3 +50,11 @@ def test_structured_correction_validation():
     for invalid in ('[]', 'plain text', json.dumps({"requires": {**FEATURES, "cell": "eosinophil"},
                                                     "guidance": "word"})):
         assert parse_guide(invalid) is None
+
+
+def test_vision_schema_includes_morphology_fields():
+    prompt = extend_vision_prompt('Return JSON only:\n{"category":"HEMATOLOGY"}\n')
+    schema = json.loads(prompt.splitlines()[-1])
+    assert schema["category"] == "HEMATOLOGY"
+    assert schema["morphology"] == {"nuclear_shape": None, "granules": None, "cytoplasm": None}
+    assert "coarse_orange_red" in prompt

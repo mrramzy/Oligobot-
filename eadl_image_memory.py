@@ -7,13 +7,17 @@ FEATURES = {
     "cytoplasm": ("narrow_blue_rim", "abundant_gray_blue"),
 }
 
-OBSERVATION_INSTRUCTION = (
-    "\nFor a clearly visible single central blood cell only, also add a JSON object "
-    'called "morphology" inside the same response. Use only these exact keys and values: '
-    + json.dumps(FEATURES) +
-    ". Omit fields that are absent, uncertain or obscured. Do not infer them from "
-    "the suspected class. Omit morphology altogether for other images."
-)
+def extend_vision_prompt(prompt):
+    """Advertise morphology in the JSON schema as well as the instructions."""
+    empty = json.dumps(dict.fromkeys(FEATURES))
+    prompt = prompt.replace("}\n", ', "morphology": ' + empty + "}\n", 1)
+    return (
+        "Include the morphology object in the final JSON. For a clearly visible single "
+        "central white blood cell, choose only positively observed values from "
+        + json.dumps(FEATURES)
+        + ". Keep fields null when uncertain, obscured or inapplicable. Report visible "
+        "features independently of the suspected cell type.\n" + prompt
+    )
 
 
 def observations(raw):
