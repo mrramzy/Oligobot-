@@ -3,6 +3,7 @@
 The target is a lexical proxy for topic coverage, not a clinical relevance grade.
 No retrieved book excerpts are emitted. Query embeddings are batched once.
 """
+import argparse
 import json
 import re
 import time
@@ -51,7 +52,42 @@ def evaluate(provider):
     return results
 
 
+def evaluate_query_fusion(provider):
+    """Compare the two orderings on identical bilingual search result lists."""
+    from rank_fusion import fuse_search_results
+
+    queries = [q for en, fa, _ in CASES for q in (en, fa)]
+    vectors = provider.embeddings.embed_documents(queries)
+    if len(vectors) != len(queries):
+        raise ValueError("Incomplete embedding batch")
+    measured = {key: [] for key in ("en_first_concat", "fa_first_concat",
+                                     "en_first_rrf", "fa_first_rrf")}
+    for index, (en, fa, pattern) in enumerate(CASES):
+        pair = [
+            provider.search_vector(q, vectors[2 * index + offset], 15)
+            for offset, q in enumerate((en, fa))
+        ]
+        if not all(pair):
+            raise RuntimeError("Empty retrieval result")
+        for lang, ranks in (("en", pair), ("fa", pair[::-1])):
+            concatenated = {}
+            for group in ranks:
+                for doc in group:
+                    concatenated.setdefault(doc["content"], doc)
+            for name, docs in (("concat", list(concatenated.values())),
+                               ("rrf", fuse_search_results(ranks))):
+                rank = next((j for j, doc in enumerate(docs[:5], 1)
+                             if re.search(pattern, doc["content"], re.I)), 0)
+                measured[f"{lang}_first_{name}"].append(rank)
+    return {key: metrics(ranks) for key, ranks in measured.items()}
+
+
 if __name__ == "__main__":
     from async_rag_search import knowledge_base_orchestrator
 
-    print(json.dumps(evaluate(knowledge_base_orchestrator.provider), indent=2))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--query-fusion", action="store_true",
+                        help="Compare multi-query fusion with concatenation")
+    args = parser.parse_args()
+    run = evaluate_query_fusion if args.query_fusion else evaluate
+    print(json.dumps(run(knowledge_base_orchestrator.provider), indent=2))

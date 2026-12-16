@@ -12,6 +12,7 @@ prompt loader and all original imports. The dual-mode RAG search logic.
 import os
 from atlas_search import COMPARE, search_atlas
 from config import HEMATOLOGY_ATLAS
+from rank_fusion import fuse_search_results
 from routing import image_domain, interleave_providers, text_domain
 import asyncio
 import json
@@ -131,19 +132,20 @@ class RAGSystem:
             return None
 
     async def parallel_searches(self, queries: List[str], k: int = 5) -> List[Any]:
-        """Executes multiple search queries in parallel to boost speed and coverage."""
-        tasks = [
-            async_text_search(query=q, k=k) for q in queries
-        ]
+        """Search distinct queries concurrently and fuse their ranked results."""
+        unique = list(dict.fromkeys(query.strip() for query in queries if query.strip()))
+        tasks = [async_text_search(query=query, k=k) for query in unique]
         results = await asyncio.gather(*tasks, return_exceptions=True)
-        # Flatten list of lists, skip failed queries
-        flat = []
-        for r in results:
-            if isinstance(r, Exception):
-                logger.warning(f"⚠️ Parallel search task failed: {r}")
-                continue
-            flat.extend(r)
-        return flat
+        rankings = []
+        for result in results:
+            if isinstance(result, Exception):
+                logger.warning("Parallel search failed (%s)", type(result).__name__)
+                rankings.append([])
+            elif isinstance(result, BaseException):
+                raise result
+            else:
+                rankings.append(result)
+        return fuse_search_results(rankings)
 
     def _calculate_authority_score(self, source_name: str, query: str = "") -> float:
         """
@@ -468,29 +470,11 @@ class RAGSystem:
                 search_queries = list(dict.fromkeys(search_queries))
 
                 logger.info(f"⚡ Dispatching PARALLEL searches: {len(search_queries)} queries")
-                # Fast Retrieval (Recall-focused) — k=15 per query, enough after dedup
-                retrieved_docs = await self.parallel_searches(search_queries, k=15)
-                
-                # ✅ OPTIMIZATION: Deduplicate results based on content
-                # Since we run multiple queries, the same doc might appear multiple times.
-                unique_docs_map = {}
-                for doc in retrieved_docs:
-                    if isinstance(doc, dict):
-                        content = doc.get('content', '') or doc.get('page_content', '')
-                    else:
-                        content = getattr(doc, 'page_content', '')
-                    
-                    # Use content as key to filter duplicates
-                    if content and content not in unique_docs_map:
-                        unique_docs_map[content] = doc
-                
-                unique_docs = list(unique_docs_map.values())
-
-                # Semantic Grouping — skip if candidates are already few (saves cross-encoder time)
-                if len(unique_docs) <= 20:
-                    golden_candidates = unique_docs
+                candidates = await self.parallel_searches(search_queries, k=15)
+                if len(candidates) <= 20:
+                    golden_candidates = candidates
                 else:
-                    golden_candidates = await self._select_diverse_candidates(unique_docs)
+                    golden_candidates = await self._select_diverse_candidates(candidates)
 
                 # 4️⃣ Adaptive Reranking (on golden candidates)
                 if golden_candidates:
