@@ -3,7 +3,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from routing import detect_clinical_domain
+from routing import text_domain
 
 
 def evaluate():
@@ -11,7 +11,7 @@ def evaluate():
     routes = Counter()
     by_label = {}
     for row in questions:
-        predicted = detect_clinical_domain(row["question"])
+        predicted = text_domain(row["question"])
         routes[predicted] += 1
         label = row["domain"]
         group = by_label.setdefault(label, {"total": 0, "exact": 0, "other_routes": {}})

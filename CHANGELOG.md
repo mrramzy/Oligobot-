@@ -1,3 +1,9 @@
+## 10.5 — Text specialty routing
+
+- Added short educational and diagnostic text guidance for biochemistry, microbiology, preanalytical, transfusion and quality. A nonempty private PSL/<domain>.md replaces its default. Hash the actual selected text. Image routes and FAISS-only search remain unchanged.
+- 72 tests passed. Text label matches on the 47 development questions went from 17 to 47 after tuning on these questions. This measures routing only. Independent clinical review, live answer quality and latency remain open.
+- Verified private backup before editing. Roll back by reverting this commit. No database migration.
+
 # گزارش تغییرات الیگوبات
 
 ## 10.5.0

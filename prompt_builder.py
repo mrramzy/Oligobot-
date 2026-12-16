@@ -10,6 +10,37 @@ import logging
 
 from prompt_provenance import record_psl
 
+# Short text-only defaults. A site-specific PSL file takes precedence.
+TEXT_GUIDANCE = {
+    "biochemistry": (
+        "Check analyte, specimen, units, assay, local interval and trend. Separate diagnostic "
+        "thresholds from reference intervals. Flag possible interference and urgent findings. "
+        "Never assume a missing unit or prescribe a correction rate."
+    ),
+    "microbiology": (
+        "State specimen site, collection quality and whether findings are preliminary or final. "
+        "Distinguish contamination, colonization and infection. Do not infer organism identity "
+        "or susceptibility from morphology alone. Flag urgent reports for local escalation."
+    ),
+    "preanalytical": (
+        "Check patient preparation, tube/additive, fill, collection order, transport time, "
+        "temperature and integrity as relevant. Explain possible bias. Base acceptance or "
+        "recollection on the laboratory SOP and assay-specific criteria."
+    ),
+    "transfusion": (
+        "Distinguish component selection, compatibility testing and reaction assessment. "
+        "Identify missing patient identification checks, antibody history and clinical context. "
+        "Never authorize release. Escalate suspected reactions immediately to the clinical "
+        "team and blood bank under the local emergency protocol."
+    ),
+    "quality": (
+        "Distinguish analytical QC from patient reference intervals and critical reporting. "
+        "For QC, check control level, lot, trend and applicable rule before drawing conclusions. "
+        "Use local validated policies for release, escalation and documentation."
+    ),
+}
+
+
 logger = logging.getLogger(__name__)
 
 # VIP SOURCES (Authority Boost List)
@@ -97,23 +128,17 @@ def build_system_prompt(intent: str, prompt_cache, career_context: str = "", mod
         combined_prompt = "\n\n---\n\n".join(filter(None, active_prompts))
         messages.append({"role": "system", "content": combined_prompt})
         
-        # 🔬 SPECIALIZED DOMAIN PROTOCOL INJECTION
-        # Inject the domain-specific protocol (hematology, cytopathology, pathology,
-        # parasitology, urinalysis) when:
-        #   - mode is image (visual analysis needs the specialized atlas protocol), OR
-        #   - intent is DIAGNOSTIC (clinical text cases need the specialized protocol too).
-        # Skip when the detected domain falls back to 'diagnostic_protocol', because that
-        # core prompt is already injected above for DIAGNOSTIC — avoids double injection.
-        should_load_specialized = (mode == "image") or (intent == "DIAGNOSTIC")
-        if should_load_specialized and not domain_conflict and domain and domain != "diagnostic_protocol":
-            logger.info(f"🔬 Loading specialized prompt for domain: {domain} (mode={mode}, intent={intent})")
-            if load_specialized_prompt:
-                specialized_prompt = load_specialized_prompt(domain)
-                if psl_sources is not None:
-                    record_psl(psl_sources, domain, specialized_prompt)
-                if specialized_prompt:
-                    messages.append({"role": "system", "content": specialized_prompt})
-        
+        text_guide = domain in TEXT_GUIDANCE
+        eligible = mode != "image" if text_guide else mode == "image" or intent == "DIAGNOSTIC"
+        if eligible and not domain_conflict and domain and domain != "diagnostic_protocol":
+            specialized_prompt = load_specialized_prompt(domain) if load_specialized_prompt else None
+            if text_guide and not (specialized_prompt or "").strip():
+                specialized_prompt = TEXT_GUIDANCE[domain]
+            if psl_sources is not None:
+                record_psl(psl_sources, domain, specialized_prompt)
+            if specialized_prompt:
+                messages.append({"role": "system", "content": specialized_prompt})
+
         # 🧬 IMAGE FUSION PROTOCOL (لایه‌ی ۳: تقاطعِ مشاهده‌ی بصری با رفرنس‌های متنی)
         # فقط برای حالت تصویر: به مدل می‌گوییم تشخیص نهایی را از تقاطع «آنچه در عکس دید»
         # با «توصیفات/رفرنس‌های بازیابی‌شده» بسازد تا توهم به حداقل برسد.

@@ -148,3 +148,47 @@ def interleave_providers(docs, limit):
         if len(candidates) >= limit:
             break
     return candidates[:limit]
+
+
+_TEXT_TERMS = {
+    "preanalytical": (
+        "ترتیب خونگیری", "ترتیب صحیح کشیدن نمونه", "order of draw", "تورنیکه",
+        "tourniquet", "ناشتا بودن", "لوله سیترات", "خون به سیترات", "پیش تحلیلی",
+        "همولیز حین نمونه", "انتقال نمونه", "sample handling",
+    ),
+    "transfusion": (
+        "انتقال خون", "ترانسفوزیون", "transfusion", "کراس مچ", "crossmatch",
+        "cross match", "anti-d", "rhig", "ffp", "کرایوپرسیپیتات", "cryoprecipitate",
+    ),
+    "quality": (
+        "کنترل کیفیت", "quality control", "وستگارد", "westgard", "کالیبراسیون",
+        "critical value", "اعلام مقدار بحرانی", "بازه مرجع چگونه تعریف", "تعریف بازه مرجع", "traceability",
+    ),
+    "microbiology": (
+        "کشت خون", "خون برای کشت", "کشت ادرار", "کشت مایع", "کشت باکتری",
+        "blood culture", "urine culture", "آنتی بیوگرام", "antibiogram",
+        "رنگ آمیزی گرم", "gram stain", "گرم مثبت", "گرم منفی", "کشت خلط", "نمونه خلط", "نمونه های استریل",
+    ),
+    "biochemistry": (
+        "پتاسیم", "سدیم", "هیپوناترمی", "گلوکز", "دیابت", "قند خون", "hba1c",
+        "ترپونین", "تروپونین", "troponin", "alt", "ast", "لیپاز", "آمیلاز",
+        "tsh", "egfr", "bun", "کراتینین", "پنل آهن", "tibc", "serum glucose",
+        "creatinine", "potassium", "sodium",
+    ),
+}
+
+
+def text_domain(query):
+    """Select text guidance without changing the five visual routes."""
+    base = detect_clinical_domain(query)
+    text = normalize_query(query)
+    for name, terms in _TEXT_TERMS.items():
+        if any(_keyword_matches(term, text) for term in terms):
+            if name == "microbiology" and base == "urinalysis" and not any(
+                term in text for term in ("آنتی بیوگرام", "antibiogram", "گرم مثبت", "گرم منفی")
+            ):
+                return base
+            if name == "biochemistry" and base != "diagnostic_protocol" and "پنل آهن" not in text:
+                return base
+            return name
+    return base

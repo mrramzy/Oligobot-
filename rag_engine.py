@@ -12,7 +12,7 @@ prompt loader and all original imports. The dual-mode RAG search logic.
 import os
 from atlas_search import COMPARE, search_atlas
 from config import HEMATOLOGY_ATLAS
-from routing import image_domain, interleave_providers
+from routing import image_domain, interleave_providers, text_domain
 import asyncio
 import json
 from collections import defaultdict
@@ -312,7 +312,8 @@ class RAGSystem:
         # STEP 2: EXTRACT KEYWORDS & DOMAIN (Original)
         # Run fast offline operations concurrently with each other
         keywords_task = asyncio.to_thread(self.keyword_extractor.enrich_query, user_query)
-        domain_task = asyncio.to_thread(detect_clinical_domain, user_query)
+        router = detect_clinical_domain if image_obj or strategy.get("mode") == "image" else text_domain
+        domain_task = asyncio.to_thread(router, user_query)
         keywords, domain = await asyncio.gather(keywords_task, domain_task, return_exceptions=True)
         # Handle exceptions from either task
         if isinstance(keywords, Exception):
