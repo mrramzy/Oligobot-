@@ -1,11 +1,13 @@
-# 🤖 OLIGOBOT — Medical RAG Telegram Bot
+# 🤖 OLIGOBOT 10.5.0 — Medical RAG Telegram Bot
 
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED.svg)](Dockerfile)
 [![Telegram Bot](https://img.shields.io/badge/Telegram-Bot-26A5E4.svg)](https://core.telegram.org/bots)
 
-> **A production-ready medical knowledge assistant powered by Retrieval-Augmented Generation (RAG), multi-LLM orchestration, and Telegram integration — specialized in clinical laboratory sciences.**
+> **An experimental medical knowledge assistant powered by Retrieval-Augmented Generation (RAG), multi-LLM orchestration, and Telegram integration — specialized in clinical laboratory sciences.**
+
+[گزارش نسخهٔ ۱۰٫۵ و محدودیت‌های ارزیابی](CHANGELOG.md) · [راهنمای پنل و اطلس](docs/ADMIN-ATLAS.fa.md)
 
 ---
 
