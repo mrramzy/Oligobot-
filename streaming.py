@@ -39,6 +39,8 @@ async def stream_response(update, context, response_stream, validator, citation_
 
     async for chunk in response_stream:
         full_text += chunk
+        if len(full_text.encode("utf-16-le")) > 8100:
+            continue
         now = time.time()
         delay = _natural_delay(full_text, chunk)
 

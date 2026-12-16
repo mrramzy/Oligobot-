@@ -54,8 +54,13 @@ class RAGEngine:
             docs = await async_text_search(query=query, k=top_k)
             results: List[Dict[str, Any]] = []
             for idx, doc in enumerate(docs[:top_k], 1):
-                meta = getattr(doc, "metadata", {}) or {}
-                content = getattr(doc, "page_content", "") or str(doc)
+                if isinstance(doc, dict):
+                    meta = {k: v for k, v in doc.items() if k not in {"content", "page_content", "metadata"}}
+                    meta.update(doc.get("metadata") or {})
+                    content = doc.get("content") or doc.get("page_content") or ""
+                else:
+                    meta = getattr(doc, "metadata", {}) or {}
+                    content = getattr(doc, "page_content", "") or str(doc)
                 results.append({
                     "id": idx,
                     "title": meta.get("title") or meta.get("source") or f"مرجع {idx}",
@@ -63,7 +68,7 @@ class RAGEngine:
                     "page": meta.get("page"),
                     "url": meta.get("url", ""),
                     "content": content,
-                    "score": float(meta.get("score", 0.82)),
+                    "score": meta.get("score", meta.get("hybrid_score")),
                     "type": meta.get("type", "document"),
                     "metadata": meta,
                 })

@@ -2,6 +2,7 @@
 # UI Handlers - extracted from handlers.py
 
 import structlog
+from telegram_delivery import send_smart_message
 from telegram import Update, ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton, WebAppInfo
 from telegram.constants import ParseMode
 from telegram.ext import ContextTypes
@@ -88,26 +89,6 @@ async def can_user_use(user_id: int, context: ContextTypes.DEFAULT_TYPE) -> bool
         return True
 
     return used < daily_limit
-
-async def send_smart_message(update: Update, text: str, reply_markup=None, case_id=None, user_id=None):
-    """Send message, splitting if too long."""
-    MAX_LENGTH = 4096
-    if len(text) > MAX_LENGTH:
-        parts = []
-        while text:
-            if len(text) <= MAX_LENGTH:
-                parts.append(text)
-                break
-            split_idx = text.rfind('\n', 0, MAX_LENGTH)
-            if split_idx == -1: split_idx = MAX_LENGTH
-            parts.append(text[:split_idx])
-            text = text[split_idx:]
-            
-        for part in parts[:-1]:
-            await update.message.reply_text(part, parse_mode=ParseMode.MARKDOWN)
-        await update.message.reply_text(parts[-1], reply_markup=reply_markup, parse_mode=ParseMode.MARKDOWN)
-    else:
-        await update.message.reply_text(text, reply_markup=reply_markup, parse_mode=ParseMode.MARKDOWN)
 
 async def check_membership(user_id: int, context: ContextTypes.DEFAULT_TYPE) -> bool:
     """Checks if a user is a member of all required channels."""

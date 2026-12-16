@@ -417,13 +417,19 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 detected_intent, eadl, user_id, text, augmented_text
             )
 
+            if processing_msg and len(final_answer.encode("utf-16-le")) > 8192:
+                try:
+                    await processing_msg.delete()
+                except Exception:
+                    pass
+                processing_msg = None
             if detected_intent == Intent.DIAGNOSTIC:
                 if processing_msg:
                     try:
                         await processing_msg.delete()
                     except Exception:
                         pass
-                await update.message.reply_text(final_answer, parse_mode=ParseMode.MARKDOWN, reply_markup=MAIN_KEYBOARD)
+                await send_smart_message(update, final_answer, reply_markup=MAIN_KEYBOARD)
 
                 if eadl:
                     await eadl.submit_case(
@@ -436,9 +442,9 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 try:
                     await processing_msg.edit_text(final_answer, parse_mode=ParseMode.MARKDOWN)
                 except Exception:
-                    await update.message.reply_text(final_answer, parse_mode=ParseMode.MARKDOWN, reply_markup=MAIN_KEYBOARD)
+                    await send_smart_message(update, final_answer, reply_markup=MAIN_KEYBOARD)
             else:
-                await update.message.reply_text(final_answer, parse_mode=ParseMode.MARKDOWN, reply_markup=MAIN_KEYBOARD)
+                await send_smart_message(update, final_answer, reply_markup=MAIN_KEYBOARD)
 
             await update_history(user_id, "user", augmented_text)
             await update_history(user_id, "assistant", final_answer)
@@ -550,7 +556,7 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         log.info("handle_photo.sending_response", case_id=case_id)
         await msg.delete()
         
-        await update.message.reply_text(cleaned, parse_mode=ParseMode.MARKDOWN, reply_markup=MAIN_KEYBOARD)
+        await send_smart_message(update, cleaned, reply_markup=MAIN_KEYBOARD)
         if eadl:
              eadl_meta["case_type"] = "IMAGE"
              await eadl.submit_case(
@@ -623,7 +629,7 @@ async def handle_document(update: Update, context: ContextTypes.DEFAULT_TYPE):
         log.info("handle_document.sending_response", case_id=case_id)
         await msg.delete()
 
-        await update.message.reply_text(cleaned, parse_mode=ParseMode.MARKDOWN, reply_markup=MAIN_KEYBOARD)
+        await send_smart_message(update, cleaned, reply_markup=MAIN_KEYBOARD)
         if eadl:
              eadl_meta["case_type"] = "DOC"
              await eadl.submit_case(

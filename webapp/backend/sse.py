@@ -295,7 +295,8 @@ class StreamingEngine:
                 "source": result.get("source", "نامشخص"),
                 "url": result.get("url", ""),
                 "snippet": result.get("content", "")[:300] + "..." if len(result.get("content", "")) > 300 else result.get("content", ""),
-                "score": result.get("score", 0),
+                "page": result.get("page"),
+                "score": result.get("score"),
                 "type": result.get("type", "document"),
                 "metadata": result.get("metadata", {})
             })
