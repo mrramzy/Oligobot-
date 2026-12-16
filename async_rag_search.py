@@ -182,7 +182,7 @@ class KnowledgeBaseConfig:
     # Base directories
     BASE_DIR = os.path.dirname(__file__)
     VECTOR_STORE_DIR = os.path.join(BASE_DIR, "vector_stores")
-    BRAIN_INDEX_DIR = os.path.join(BASE_DIR, "brain_index")
+    BRAIN_INDEX_DIR = os.getenv("FAISS_BRAIN_PATH") or os.path.join(BASE_DIR, "brain_index")
     
     # ==========================================
     # UNIVERSAL FAISS INDEX (Current)
@@ -377,57 +377,59 @@ class FaissKnowledgeProvider(KnowledgeBaseProvider):
     def search(self, query: str, k: int) -> List[Dict[str, Any]]:
         """Performs Hybrid Search (Vector + BM25) with RRF Fusion."""
         try:
-            # 1. Vector Search (Semantic)
-            vector_results = self.vectorstore.similarity_search_with_score(query, k=k)
-            
-            results_by_content = {}
-            vector_ranks = {}
-            keyword_ranks = {}
-
-            for rank, (doc, distance) in enumerate(vector_results, start=1):
-                content = doc.page_content
-                if content not in results_by_content:
-                    results_by_content[content] = {
-                        **doc.metadata, "content": content, "distance": float(distance),
-                    }
-                    vector_ranks[content] = rank
-
-            for retriever in self.bm25_retrievers:
-                try:
-                    matches = retriever.invoke(query)
-                except Exception:
-                    logger.warning("BM25 retriever failed", exc_info=True)
-                    continue
-                for rank, doc in enumerate(matches[:k], start=1):
-                    content = doc.page_content
-                    if rank < keyword_ranks.get(content, k + 1):
-                        keyword_ranks[content] = rank
-                        if content not in vector_ranks:
-                            results_by_content[content] = {
-                                **doc.metadata, "content": content, "distance": 1.0,
-                            }
-
-            if not keyword_ranks:
-                return list(results_by_content.values())[:k]
-
-            # A passage gets one vote per retrieval method. Independent BM25
-            # indexes contribute their best rank, even if books overlap.
-            reciprocal_rank_offset = 60
-            for content, result in results_by_content.items():
-                result["hybrid_score"] = sum(
-                    1.0 / (reciprocal_rank_offset + ranks[content])
-                    for ranks in (vector_ranks, keyword_ranks)
-                    if content in ranks
-                )
-            return sorted(
-                results_by_content.values(),
-                key=lambda result: result["hybrid_score"],
-                reverse=True,
-            )[:k]
+            return self.search_vector(query, self.embeddings.embed_query(query), k)
         except Exception as e:
             logger.error(f"❌ FAISS search error: {e}", exc_info=True)
             return []
     
+    def search_vector(self, query, vector, k, *, hybrid=True):
+        """Search with a precomputed embedding for repeatable retrieval comparisons."""
+        vector_results = self.vectorstore.similarity_search_with_score_by_vector(vector, k=k)
+        results_by_content = {}
+        vector_ranks = {}
+        keyword_ranks = {}
+
+        for rank, (doc, distance) in enumerate(vector_results, start=1):
+            content = doc.page_content
+            if content not in results_by_content:
+                results_by_content[content] = {
+                    **doc.metadata, "content": content, "distance": float(distance),
+                }
+                vector_ranks[content] = rank
+
+        for retriever in self.bm25_retrievers if hybrid else ():
+            try:
+                matches = retriever.invoke(query)
+            except Exception:
+                logger.warning("BM25 retriever failed", exc_info=True)
+                continue
+            for rank, doc in enumerate(matches[:k], start=1):
+                content = doc.page_content
+                if rank < keyword_ranks.get(content, k + 1):
+                    keyword_ranks[content] = rank
+                    if content not in vector_ranks:
+                        results_by_content[content] = {
+                            **doc.metadata, "content": content, "distance": 1.0,
+                        }
+
+        if not keyword_ranks:
+            return list(results_by_content.values())[:k]
+
+        # A passage gets one vote per retrieval method. Independent BM25
+        # indexes contribute their best rank, even if books overlap.
+        reciprocal_rank_offset = 60
+        for content, result in results_by_content.items():
+            result["hybrid_score"] = sum(
+                1.0 / (reciprocal_rank_offset + ranks[content])
+                for ranks in (vector_ranks, keyword_ranks)
+                if content in ranks
+            )
+        return sorted(
+            results_by_content.values(),
+            key=lambda result: result["hybrid_score"],
+            reverse=True,
+        )[:k]
+
     def get_metadata(self) -> Dict[str, Any]:
         return {
             "provider": "FAISS (LangChain)",
