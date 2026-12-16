@@ -1,3 +1,11 @@
+## 10.5 — Live WebApp exercise
+
+- Apply text specialty routing and the configured private PSL override in WebApp chat.
+- Resolve the WebApp image adapter import through the shared model module and reuse its vision result in RAG. The final multimodal response still receives the original slide.
+- Local Uvicorn with live Gemini 2.5 Flash-lite through ArvanCloud answered a thyroid question and identified a labeled mature neutrophil from train. Chromium rendered both results. API timings were 18.11 seconds for text and 30.74 seconds for the image in a concurrent run. Browser timings were 6.66 seconds to the key text finding and 14.17 seconds for the image result in separate requests.
+- The text endpoint had no production FAISS index in this run. The image answer used an atlas candidate on page 54 and mislabeled Figure 5.13 as a table. These observations cover one example per flow. Full-index relevance, citation accuracy and Telegram acceptance remain open.
+- Verified the private backup and passed 74 tests. Revert this commit to roll back. No database migration.
+
 ## 10.5 — FAISS retrieval
 
 - Fuse FAISS vector ranks with the best BM25 rank per passage across independent book indexes. Retain vector citation metadata and avoid mutating documents stored in FAISS.

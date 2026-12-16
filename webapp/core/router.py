@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Any, AsyncGenerator, Dict, List, Optional
 
 from intent_rules import Intent, fast_intent
-from routing import detect_clinical_domain
+from routing import text_domain
 
 
 @dataclass
@@ -40,7 +40,7 @@ class LLMRouter:
 
     @staticmethod
     def _detect_domain(query: str) -> str:
-        return detect_clinical_domain(query) or "OTHER"
+        return text_domain(query)
 
     async def analyze_intent(
         self,

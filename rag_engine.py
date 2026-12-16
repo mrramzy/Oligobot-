@@ -348,9 +348,11 @@ class RAGSystem:
             mode = strategy.get("mode")
             if mode == "image" and image_obj:
                 try:
-                    analysis_result = await analyze_image_for_rag(
-                        image_obj, expected_category=domain.upper() if domain else None
-                    )
+                    analysis_result = strategy.get("vision_result")
+                    if analysis_result is None:
+                        analysis_result = await analyze_image_for_rag(
+                            image_obj, expected_category=domain.upper() if domain else None
+                        )
                     if not isinstance(analysis_result, dict):
                         analysis_result = {}
                 except Exception:

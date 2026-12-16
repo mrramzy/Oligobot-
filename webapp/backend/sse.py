@@ -6,6 +6,9 @@ Real-time token streaming for chat responses
 import asyncio
 import json
 import uuid
+from pathlib import Path
+
+from prompt_builder import TEXT_GUIDANCE
 from datetime import datetime
 from dataclasses import dataclass
 from typing import AsyncGenerator, Dict, Any, List, Optional
@@ -241,6 +244,16 @@ class StreamingEngine:
         }
 
         system_prompt = system_prompts.get(career_context, system_prompts["general"])
+        if intent_result.intent in {"DIAGNOSTIC", "EDUCATIONAL"} and intent_result.domain in TEXT_GUIDANCE:
+            from config import PSL_PATH
+
+            fallback = TEXT_GUIDANCE[intent_result.domain]
+            try:
+                custom = (Path(PSL_PATH) / f"{intent_result.domain}.md").read_text(encoding="utf-8")
+            except (OSError, UnicodeError):
+                custom = ""
+            system_prompt += "\n\n" + (custom.strip() or fallback)
+
 
         # Build context from search results
         context_text = ""

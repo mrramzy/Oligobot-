@@ -167,7 +167,7 @@ class RAGEngine:
 
         try:
             from PIL import Image
-            from vision import analyze_image_for_rag
+            from ai_models import analyze_image_for_rag
 
             pil_img = Image.open(io.BytesIO(image_data))
             vision_result = await analyze_image_for_rag(pil_img, expected_category=expected_category)
@@ -175,9 +175,12 @@ class RAGEngine:
             if rag is not None:
                 answer, _, _ = await rag.process_query(
                     user_id=user_id or 0,
-                    user_query=f"تحلیل تصویر آزمایشگاهی ({vision_result.get('category', 'OTHER')}): {vision_result.get('findings', '')}",
+                    user_query="تحلیل تصویر آزمایشگاهی",
                     chat_history=[],
-                    strategy={"use_rag": True, "mode": "image", "show_references": True, "language": "fa"},
+                    strategy={
+                        "use_rag": True, "mode": "image", "show_references": True,
+                        "language": "fa", "vision_result": vision_result,
+                    },
                     image_obj=pil_img,
                 )
                 analysis_text = answer

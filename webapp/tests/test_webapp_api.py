@@ -89,3 +89,59 @@ def test_document_upload(client, auth_headers):
     data = resp.json()
     assert data["success"] is True
     assert "Hemoglobin" in data["extracted_text"]
+
+
+def test_web_specialty_guidance(tmp_path, monkeypatch):
+    import config
+    from webapp.backend.sse import StreamingEngine
+    from webapp.core.router import IntentResult, LLMRouter
+
+    domain = LLMRouter._detect_domain("TSH بالا و T4 آزاد پایین")
+    assert domain == "biochemistry"
+    (tmp_path / "biochemistry.md").write_text("Site-specific assay guidance.", encoding="utf-8")
+    monkeypatch.setattr(config, "PSL_PATH", str(tmp_path))
+    prompt = StreamingEngine()._build_prompt(
+        query="TSH بالا", context=[], search_results=[], entity_context={},
+        intent_result=IntentResult(domain=domain), career_context=None, language="fa",
+    )
+    assert "Site-specific assay guidance." in prompt
+
+
+def test_web_image_reuses_vision_result(client, auth_headers, monkeypatch):
+    import io
+    import sys
+    from types import SimpleNamespace
+    from PIL import Image
+    from webapp.backend import webapp_api
+    from webapp.core import rag_engine
+
+    vision = {"category": "HEMATOLOGY", "keywords": "neutrophil", "findings": "Segmented nucleus"}
+    calls = []
+
+    async def analyze(*args, **kwargs):
+        calls.append("vision")
+        return vision
+
+    async def answer(**kwargs):
+        calls.append("response")
+        assert kwargs["strategy"]["vision_result"] is vision
+        assert vision["findings"] not in kwargs["user_query"]
+        return "نوتروفیل", "", {}
+
+    async def store(*args):
+        return "test.png"
+
+    engine = rag_engine.RAGEngine()
+    monkeypatch.setattr(engine, "store_image", store)
+    monkeypatch.setattr(engine, "_get_rag_system", lambda: SimpleNamespace(process_query=answer))
+    monkeypatch.setattr(webapp_api, "get_rag_engine", lambda: engine)
+    monkeypatch.setitem(sys.modules, "ai_models", SimpleNamespace(analyze_image_for_rag=analyze))
+    img = io.BytesIO()
+    Image.new("RGB", (4, 4)).save(img, format="PNG")
+
+    response = client.post("/api/v1/analyze-image", files={"image": ("test.png", img.getvalue(), "image/png")},
+                           headers=auth_headers)
+
+    assert response.status_code == 200
+    assert response.json()["analysis"] == "نوتروفیل"
+    assert calls == ["vision", "response"]
