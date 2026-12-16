@@ -501,7 +501,6 @@ class RAGSystem:
 
         # ✅ STEP 4.5: EADL INJECTION (Experience-Aware Diagnostic Layer)
         # "Science is Static, Experience is Dynamic"
-        eadl_status_msg = ""
         eadl_meta = {} # ✅ FIX: Initialize to prevent NameError
         # ✅ حلقه‌ی یادگیری: domain/keywords واقعی را برای ثبت درستِ کیس برگردان (مستقل از intent).
         #    قبلاً handlers مقدار غلط "DIAGNOSTIC"/[] ذخیره می‌کرد و آمار هرگز match نمی‌شد.
@@ -518,11 +517,11 @@ class RAGSystem:
         #    توکن ثابت می‌ماند چون فقط top-K بالای آستانه می‌آید، نه همه‌ی اصلاحیه‌ها.
         try:
             from config import EADL_ENABLED, EADL_TOP_K, EADL_SIM_THRESHOLD
-            if EADL_ENABLED and getattr(self, "eadl_store", None) and self.eadl_store.enabled:
+            if mode == "text" and intent == "DIAGNOSTIC" and EADL_ENABLED and getattr(self, "eadl_store", None) and self.eadl_store.enabled:
                 corrections = await self.eadl_store.retrieve(
                     user_query, k=EADL_TOP_K, threshold=EADL_SIM_THRESHOLD
                 )
-                injection = self.eadl_store.build_injection_text(corrections)
+                injection = self.eadl_store.build_injection_text([c for c in corrections if c["domain"] == domain])
                 if injection:
                     logger.info(f"🧠 EADL Correction injection: {len(corrections)} اصلاحیه‌ی مرتبط")
                     llm_chat_history.append({"role": "system", "content": injection})
@@ -532,29 +531,10 @@ class RAGSystem:
         if intent == "DIAGNOSTIC":
             # Use self.eadl instead of passed case_store
             eadl_stats = await self.eadl.get_stats(domain, keywords if isinstance(keywords, list) else [keywords])
-            total_fb = eadl_stats.get("total_feedback", 0)
-            status = eadl_stats.get("status", "NEUTRAL")
-            error_rate = eadl_stats.get("error_rate", 0.0)
-            confidence = eadl_stats.get("confidence_score", 0.8)
-
-            # Update meta for UI
-            eadl_meta["confidence_score"] = confidence
-            eadl_meta["status"] = status
-            
-            if total_fb > 0:
-                eadl_msg = f"🧠 **EXPERIENCE MEMORY (EADL - Dynamic Layer):**\n"
-                eadl_msg += f"- Similar past cases analyzed: {total_fb}\n"
-                
-                if status == "CAUTION":
-                    eadl_msg += f"- ⚠️ CAUTION: Low confidence score ({int(confidence*100)}%). Experts have flagged similar cases as tricky.\n"
-                    eadl_msg += "- ACTION: Lower your confidence. Be skeptical. Explicitly mention that this type of case is tricky."
-                elif status == "TRUSTED":
-                    eadl_msg += "- ✅ TRUST: High historical accuracy for this topic. You can be more confident."
-                    eadl_status_msg = f"\n\n✅ **Community Verified**: High Expert Consensus."
-                
-                # Inject into System Prompt
-                logger.info(f"🧠 EADL Injection: {status} (Conf: {confidence:.2f})")
-                llm_chat_history.append({"role": "system", "content": eadl_msg})
+            eadl_meta.update(eadl_stats)
+            if eadl_stats["status"] == "CAUTION":
+                llm_chat_history.append({"role": "system", "content":
+                    "Prior reviews in this domain flagged errors. Double-check evidence independently."})
 
         # ✅ STEP 4.6: CONSTRUCT RAG CONTEXT & CITATION INSTRUCTIONS
         context_str_parts = []

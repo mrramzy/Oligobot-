@@ -28,6 +28,7 @@ class EADLManager:
         self.lock = asyncio.Lock()
         # لایه‌ی یادگیری معنایی (توسط RAGSystem تزریق می‌شود). اگر None باشد، فقط آمار کار می‌کند.
         self.semantic_store = None
+        self.extra_reviewers = set()
 
         self._ensure_files()
         self.config = self._load_json(self.config_path, default={"experts": [], "admins": [], "requests": {}})
@@ -60,7 +61,8 @@ class EADLManager:
     def is_authorized(self, user_id: int) -> bool:
         admins = self.config.get("admins", [])
         experts = self.config.get("experts", [])
-        return (user_id in admins) or (user_id in experts)
+        from config import ADMIN_USER_IDS
+        return user_id in admins or user_id in experts or user_id in ADMIN_USER_IDS or user_id in self.extra_reviewers
 
     def is_admin(self, user_id: int) -> bool:
         return user_id in self.config.get("admins", [])
@@ -109,44 +111,14 @@ class EADLManager:
     async def get_stats(self, domain: str, keywords: List[str]) -> Dict[str, Any]:
         data = await asyncio.to_thread(self._load_json, self.storage_path, {"domains": {}, "keywords": {}})
         
-        total_fb = 0
-        score_sum = 0 
-        
-        # Domain Impact (20%)
-        if domain and domain in data["domains"]:
-            d_stats = data["domains"][domain]
-            total_fb += d_stats.get("total", 0) * 0.2
-            score_sum += (d_stats.get("correct", 0) - d_stats.get("incorrect", 0)) * 0.2
+        # Historical buckets overlap. Count only finalized cases in the new domain bucket.
+        stats = data.get("reviewed_domains", {}).get(domain, {})
+        total = stats.get("total", 0)
+        errors = stats.get("incorrect", 0)
+        rate = errors / total if total else None
+        return {"total_feedback": total, "error_rate": rate,
+                "status": "CAUTION" if errors and rate >= 0.5 else "NEUTRAL"}
 
-        # Keyword Impact (100%)
-        for kw in keywords:
-            if kw in data["keywords"]:
-                k_stats = data["keywords"][kw]
-                total_fb += k_stats.get("total", 0)
-                score_sum += (k_stats.get("correct", 0) - k_stats.get("incorrect", 0))
-
-        # Calculate Confidence (Base 0.8)
-        base_confidence = 0.8
-        modifier = 0.0
-        if total_fb > 0:
-            # Max +/- 0.2 impact based on consensus
-            modifier = (score_sum / total_fb) * 0.2 
-        
-        final_confidence = min(1.0, max(0.1, base_confidence + modifier))
-        
-        status = "NEUTRAL"
-        if final_confidence >= 0.9 and total_fb > 3:
-            status = "TRUSTED"
-        elif final_confidence <= 0.6:
-            status = "CAUTION"
-
-        return {
-            "total_feedback": int(total_fb),
-            "confidence_score": final_confidence,
-            "status": status
-        }
-
-    # --- RECORD FEEDBACK ---
     async def record_feedback(self, user_id: int, domain: str, keywords: List[str], feedback_type: str) -> bool:
         if not self.is_authorized(user_id):
             return False
@@ -154,6 +126,10 @@ class EADLManager:
         async with self.lock:
             data = await asyncio.to_thread(self._load_json, self.storage_path, {})
             
+            bucket = data.setdefault("reviewed_domains", {}).setdefault(
+                domain, {"total": 0, "incorrect": 0})
+            bucket["total"] += 1
+            bucket["incorrect"] += int(feedback_type == "incorrect")
             # Update Domain
             if domain:
                 if domain not in data["domains"]:
@@ -165,7 +141,7 @@ class EADLManager:
                     data["domains"][domain]["incorrect"] += 1
 
             # Update Keywords
-            for kw in keywords:
+            for kw in set(keywords):
                 if kw not in data["keywords"]:
                     data["keywords"][kw] = {"total": 0, "correct": 0, "incorrect": 0}
                 data["keywords"][kw]["total"] += 1
@@ -202,10 +178,11 @@ class EADLManager:
         
         return case_id
 
-    async def get_pending_cases(self) -> List[Dict]:
+    async def get_pending_cases(self, reviewer_id=None) -> List[Dict]:
         """Retrieves all cases waiting for review."""
         all_cases = await asyncio.to_thread(self._load_json, self.cases_path, {})
-        pending = [c for c in all_cases.values() if c["status"] == "PENDING"]
+        pending = [c for c in all_cases.values() if c["status"] == "PENDING"
+                   and str(reviewer_id) not in c.get("reviews", {})]
         # Sort by newest first
         return sorted(pending, key=lambda x: x["timestamp"], reverse=True)
 
@@ -213,41 +190,53 @@ class EADLManager:
         all_cases = await asyncio.to_thread(self._load_json, self.cases_path, {})
         return all_cases.get(case_id)
 
-    async def resolve_case(self, case_id: str, reviewer_id: int, verdict: str, comment: str = ""):
-        """Marks a case as reviewed and updates EADL stats + semantic store."""
-        case = None
+    async def resolve_case(self, case_id: str, reviewer_id: int, verdict: str, comment: str = "") -> str:
+        """One immutable vote per reviewer. Only unanimous, same-case decisions can close."""
+        from config import EADL_MIN_CONSENSUS
+        if not self.is_authorized(reviewer_id):
+            return "UNAUTHORIZED"
+        if verdict not in {"APPROVE", "REJECT", "CORRECT", "ENDORSE"}:
+            return "INVALID"
+        key = str(reviewer_id)
         async with self.lock:
-            all_cases = await asyncio.to_thread(self._load_json, self.cases_path, {})
-            if case_id in all_cases:
-                all_cases[case_id]["status"] = "REVIEWED"
-                all_cases[case_id]["verdict"] = verdict
-                all_cases[case_id]["reviewer_id"] = reviewer_id
-                all_cases[case_id]["comment"] = comment
-                all_cases[case_id]["review_time"] = time.time()
-                await self._save_data(all_cases, self.cases_path)
-                # کپی برای استفاده‌ی بیرون از lock (record_feedback خودش lock می‌گیرد → جلوگیری از deadlock).
-                case = dict(all_cases[case_id])
+            cases = await asyncio.to_thread(self._load_json, self.cases_path, {})
+            case = cases.get(case_id)
+            if not case or case["status"] != "PENDING":
+                return "CLOSED"
+            votes = case.setdefault("reviews", {})
+            if key in votes:
+                return "DUPLICATE"
+            if verdict == "ENDORSE":
+                # The initial proposal is immutable and visible in full on the review card.
+                comment = next(iter(votes.values()), {}).get("comment", "")
+                if not comment:
+                    return "INVALID"
+            comment = "" if verdict == "APPROVE" else comment.strip()
+            if verdict == "CORRECT" and not comment:
+                return "INVALID"
+            decision = "APPROVE" if verdict == "APPROVE" else "REJECT"
+            votes[key] = {"verdict": decision, "comment": comment, "time": time.time()}
+            positions = {(v["verdict"], v["comment"]) for v in votes.values()}
+            if len(positions) > 1:
+                case["status"] = "DISPUTED"
+            elif len(votes) >= max(2, EADL_MIN_CONSENSUS):
+                case.update(status="REVIEWED", verdict=decision, reviewer_id=reviewer_id,
+                            comment=comment, review_time=time.time())
+            await self._save_data(cases, self.cases_path)
+            if case["status"] != "REVIEWED":
+                return case["status"]
 
-        if case is None:
-            return
-
-        # Update the core EADL statistics (record_feedback خودش lock می‌گیرد؛ بیرون از lock بالا).
-        fb_type = "correct" if verdict == "APPROVE" else "incorrect"
-        await self.record_feedback(reviewer_id, case.get("domain", ""), case.get("keywords", []), fb_type)
-
-        # 🧠 SEMANTIC STORE: اصلاحیه‌ی متنی (verdict رد + comment) را معنایی ایندکس کن
-        #    تا برای سوال‌های مشابه آینده بازیابی و تزریق شود.
-        if self.semantic_store and comment.strip() and verdict != "APPROVE":
+        feedback = "correct" if decision == "APPROVE" else "incorrect"
+        await self.record_feedback(reviewer_id, case["domain"], case["keywords"], feedback)
+        # A caption cannot identify the contents of an image or a document.
+        if self.semantic_store and comment and case.get("meta", {}).get("case_type") not in {"IMAGE", "DOC"}:
             try:
-                await self.semantic_store.add_correction(case)
-            except Exception as e:
-                logger.error(f"EADL semantic_store add failed: {e}")
-
-        # هرس کیس‌های قدیمی REVIEWED (نگه‌داشتن صف JSON کوچک؛ دانش در eadl_index می‌ماند).
-        try:
-            await self.prune_old_cases()
-        except Exception as e:
-            logger.warning(f"EADL prune skipped: {e}")
+                if not await self.semantic_store.add_correction(case):
+                    logger.warning("EADL correction not indexed for case %s", case_id)
+            except Exception:
+                logger.exception("EADL indexing failed")
+        await self.prune_old_cases()
+        return "REVIEWED"
 
     async def prune_old_cases(self, retention_days: int = None):
         """کیس‌های REVIEWED قدیمی‌تر از retention_days را از صف JSON حذف می‌کند."""

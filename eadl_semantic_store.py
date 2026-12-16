@@ -45,7 +45,7 @@ class EADLSemanticStore:
             self.db = Chroma(
                 persist_directory=self.index_path,
                 embedding_function=embedding_function,
-                collection_name="eadl_corrections",
+                collection_name="eadl_reviewed_v2",
                 # ⚠️ فاصله‌ی cosine اجباری: bge-m3 نرمال نیست؛ با L2 پیش‌فرض،
                 #    relevance score خراب/منفی می‌شود. cosine → امتیاز معنادار در 0..1.
                 collection_metadata={"hnsw:space": "cosine"},
@@ -74,44 +74,21 @@ class EADLSemanticStore:
                 return False
 
             correction_text = (case.get("comment") or "").strip()
-            reviewer_id = int(case.get("reviewer_id", 0) or 0)
+            from config import EADL_MIN_CONSENSUS
+            votes = case.get("reviews", {})
+            if (case.get("status") != "REVIEWED" or not case.get("id") or not correction_text
+                    or case.get("meta", {}).get("case_type") in {"IMAGE", "DOC"}
+                    or len(votes) < max(2, EADL_MIN_CONSENSUS)
+                    or any(v.get("verdict") != "REJECT" or v.get("comment") != correction_text
+                           for v in votes.values())):
+                return False
             kws = case.get("keywords") or []
-
-            # 🗳️ CONSENSUS MERGE: اگر اصلاحیه‌ی هم‌موضوعی از قبل هست و متخصصِ دیگری ثبتش
-            #    کرده، به‌جای رکورد تکراری، شمارنده‌ی تأیید را بالا ببر (اجماع واقعی).
-            from config import EADL_CONSENSUS_MATCH_THRESHOLD
-            try:
-                similar = self.db.similarity_search_with_relevance_scores(query_text, k=1)
-            except Exception:
-                similar = []
-            if similar:
-                doc, score = similar[0]
-                if score is not None and score >= EADL_CONSENSUS_MATCH_THRESHOLD:
-                    md = dict(doc.metadata or {})
-                    reviewers = [r for r in str(md.get("reviewer_ids", "")).split(",") if r]
-                    if str(reviewer_id) in reviewers:
-                        logger.info("EADL: همان متخصص قبلاً این مورد را ثبت کرده؛ تأیید تکراری نشد.")
-                        return True
-                    reviewers.append(str(reviewer_id))
-                    md["confirmations"] = int(md.get("confirmations", 1)) + 1
-                    md["reviewer_ids"] = ",".join(reviewers)
-                    existing_id = md.get("case_id") or getattr(doc, "id", None)
-                    if existing_id:
-                        self.db._collection.update(ids=[str(existing_id)], metadatas=[md])
-                        logger.info(f"🗳️ EADL consensus: اصلاحیه‌ی هم‌موضوع تأیید شد (confirmations={md['confirmations']}).")
-                        return True
-
-            # --- رکورد جدید (اولین متخصص) ---
-            # Chroma متادیتا را فقط str/int/float/bool می‌پذیرد؛ keywords را به رشته تبدیل می‌کنیم.
             metadata = {
                 "case_id": str(case.get("id", "")),
                 "domain": str(case.get("domain", "general")),
                 "keywords": ", ".join(kws) if isinstance(kws, list) else str(kws),
                 "correction_text": correction_text,
-                "correct_answer": (case.get("response") or "")[:1500],
-                "reviewer_id": reviewer_id,
-                "reviewer_ids": str(reviewer_id),
-                "confirmations": 1,
+                "confirmations": len(votes),
                 "verdict": str(case.get("verdict", "")),
                 "timestamp": float(case.get("review_time", case.get("timestamp", time.time()))),
             }
@@ -146,7 +123,6 @@ class EADLSemanticStore:
                     "score": float(score),
                     "domain": md.get("domain", "general"),
                     "correction_text": md.get("correction_text", ""),
-                    "correct_answer": md.get("correct_answer", ""),
                     "case_id": md.get("case_id", ""),
                     "confirmations": int(md.get("confirmations", 1)),
                     "matched_query": doc.page_content,
@@ -176,10 +152,9 @@ class EADLSemanticStore:
             if not txt:
                 continue
             conf = int(c.get("confirmations", 1))
-            if conf >= EADL_MIN_CONSENSUS:
-                tag = f"✅ تأییدشده توسط {conf} متخصص — معتبر"
-            else:
-                tag = "🔶 نظر مقدماتی یک متخصص — با احتیاط و به‌عنوان نکته‌ی تکمیلی استفاده کن، نه قطعی"
+            if conf < max(2, EADL_MIN_CONSENSUS):
+                continue
+            tag = f"اصلاحیهٔ کیس قبلی با تأیید {conf} متخصص؛ انطباق با شواهد کیس فعلی بررسی شود"
             lines.append(f"{i}. [{tag}] (شباهت {int(c['score']*100)}%) {txt}")
             added += 1
         if added == 0:

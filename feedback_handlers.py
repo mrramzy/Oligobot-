@@ -7,7 +7,6 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes
 from telegram.constants import ParseMode
 from config import ADMIN_USER_IDS
-from utils import escape_markdown_special_chars
 import datetime
 
 # ✅ FIX BUG-005: Do NOT instantiate a separate EADLManager here.
@@ -36,7 +35,7 @@ async def show_expert_dashboard(update: Update, context: ContextTypes.DEFAULT_TY
         await update.message.reply_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode=ParseMode.MARKDOWN)
         return
 
-    pending_cases = await eadl.get_pending_cases()
+    pending_cases = await eadl.get_pending_cases(user_id)
     
     text = f"👨‍⚕️ **پنل EADL (سیستم تشخیص تجربی)**\n\n📊 تعداد کیس‌های در انتظار: {len(pending_cases)}\n\nلطفاً برای بررسی انتخاب کنید:"
     if not pending_cases:
@@ -65,7 +64,6 @@ async def show_expert_dashboard(update: Update, context: ContextTypes.DEFAULT_TY
 async def handle_eadl_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Handles interactions within the EADL dashboard."""
     query = update.callback_query
-    await query.answer()
     eadl = _get_eadl(context)  # ✅ FIX BUG-005: Use shared instance from bot_data
     
     data = query.data
@@ -74,6 +72,15 @@ async def handle_eadl_callback(update: Update, context: ContextTypes.DEFAULT_TYP
 
     parts = data.split(":")
     action = parts[1]
+
+    if action in {"act", "comment", "view"} and not eadl.is_authorized(query.from_user.id):
+        await query.answer("دسترسی محدود", show_alert=True)
+        return
+    if action in {"approve_user", "reject_user"} and not (eadl.is_admin(query.from_user.id) or query.from_user.id in ADMIN_USER_IDS):
+        await query.answer("دسترسی محدود", show_alert=True)
+        return
+    if action in {"refresh", "view", "comment"}:
+        await query.answer()
 
     if action == "refresh":
         await show_expert_dashboard(update, context)
@@ -126,7 +133,7 @@ async def handle_eadl_callback(update: Update, context: ContextTypes.DEFAULT_TYP
         
         await query.answer("انجام شد.")
         # Refresh list
-        await handle_eadl_callback(update, context) # Re-call to refresh
+        await show_expert_dashboard(update, context)
         return
 
     if action == "view":
@@ -138,11 +145,11 @@ async def handle_eadl_callback(update: Update, context: ContextTypes.DEFAULT_TYP
             return
 
         # Escape special chars to prevent Markdown parsing errors
-        safe_query = escape_markdown_special_chars(case['query'])
+        safe_query = case['query'][:800]
         # Truncate response and escape it (raw text preview) to avoid broken markdown tags
-        safe_response = escape_markdown_special_chars(case['response'][:800])
-        safe_keywords = escape_markdown_special_chars(', '.join(case['keywords']))
-        safe_domain = escape_markdown_special_chars(case['domain'])
+        safe_response = case['response'][:1700]
+        safe_keywords = ', '.join(case['keywords'])[:300]
+        safe_domain = case['domain']
 
         # Show Case Details
         details = (
@@ -151,7 +158,7 @@ async def handle_eadl_callback(update: Update, context: ContextTypes.DEFAULT_TYP
             f"🔑 *Keywords:* {safe_keywords}\n\n"
             f"👤 *User Query:*\n{safe_query}\n\n"
             f"🤖 *Bot Response:*\n{safe_response}...\n\n"
-            f"📊 *System Confidence:* {int(case['meta'].get('confidence_score', 0)*100)}%"
+            f"تعداد رأی‌های ثبت‌شده: {len(case.get('reviews', {}))}"
         )
         
         keyboard = [
@@ -162,7 +169,11 @@ async def handle_eadl_callback(update: Update, context: ContextTypes.DEFAULT_TYP
             [InlineKeyboardButton("📝 رد و اصلاح (Correct)", callback_data=f"eadl:comment:{case_id}")],
             [InlineKeyboardButton("🔙 بازگشت به لیست", callback_data="eadl:refresh")]
         ]
-        await query.edit_message_text(details, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode=ParseMode.MARKDOWN)
+        proposal = next(iter(case.get("reviews", {}).values()), {}).get("comment", "")
+        if proposal and len(details) + len(proposal) < 3900:
+            details += "\n\nاصلاحیهٔ پیشنهادی:\n" + proposal
+            keyboard.insert(0, [InlineKeyboardButton("تأیید همین اصلاحیه", callback_data=f"eadl:act:{case_id}:ENDORSE")])
+        await query.edit_message_text(details, reply_markup=InlineKeyboardMarkup(keyboard))
 
     elif action == "comment":
         case_id = parts[2]
@@ -177,15 +188,11 @@ async def handle_eadl_callback(update: Update, context: ContextTypes.DEFAULT_TYP
         verdict = parts[3]
         user_id = query.from_user.id
         
-        # ✅ FIX ARCH-003: Verify that the user is authorized to resolve cases
-        if not (eadl.is_admin(user_id) or user_id in ADMIN_USER_IDS):
-            await query.answer("⛔ دسترسی غیرمجاز - فقط ادمین‌ها می‌توانند کیس را بررسی کنند.", show_alert=True)
-            return
-        
-        await eadl.resolve_case(case_id, user_id, verdict)
-        
-        msg = "✅ کیس تایید شد و در حافظه سیستم ثبت گردید." if verdict == "APPROVE" else "❌ کیس رد شد. سیستم از این خطا یاد خواهد گرفت."
-        
+        result = await eadl.resolve_case(case_id, user_id, verdict)
+        msg = {"PENDING": "رأی ثبت شد. در انتظار داور دیگر.",
+               "REVIEWED": "بازبینی تکمیل شد.",
+               "DISPUTED": "اختلاف ثبت شد. اصلاحیه منتشر نشد."}.get(result, "رأی تازه‌ای ثبت نشد.")
+
         # Go back to list
         await query.answer(msg, show_alert=True)
         await show_expert_dashboard(update, context)

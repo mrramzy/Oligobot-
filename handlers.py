@@ -186,38 +186,16 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text("❌ خطا: سیستم EADL در دسترس نیست.", reply_markup=MAIN_KEYBOARD)
             return
 
-        if not (eadl_manager.is_admin(user_id) or user_id in ADMIN_USER_IDS):
-            await update.message.reply_text("⛔ دسترسی غیرمجاز - فقط ادمین‌ها می‌توانند کیس را بررسی کنند.", reply_markup=MAIN_KEYBOARD)
+        if not eadl_manager.is_authorized(user_id):
+            await update.message.reply_text("⛔ دسترسی غیرمجاز - فقط داوران مجاز می‌توانند کیس را بررسی کنند.", reply_markup=MAIN_KEYBOARD)
             return
 
         try:
-            await eadl_manager.resolve_case(case_id, user_id, "REJECT", comment)
-
-            try:
-                case = await eadl_manager.get_case(case_id)
-                user_manager = context.bot_data.get("user_manager")
-                if case and user_manager and comment.strip():
-                    target_uid = case.get("user_id")
-                    topic = (case.get("query") or "")[:40]
-                    if target_uid and int(target_uid) != user_id:
-                        user_manager.add_notification(
-                            int(target_uid),
-                            f"🔬 یک متخصص پاسخ قبلی شما درباره‌ی «{topic}…» را بازبینی و تکمیل کرد:\n\n{comment}"
-                        )
-            except Exception as e:
-                logger.warning(f"EADL user notification skipped: {e}")
-
-            if msg_id:
-                try:
-                    await context.bot.edit_message_text(chat_id=update.effective_chat.id, message_id=msg_id, text="✅ اصلاحیه دریافت شد.", parse_mode=ParseMode.MARKDOWN)
-                except Exception:
-                    pass
-
-            await update.message.reply_text(
-                "✅ **نظر اصلاحی شما با موفقیت ثبت شد.**\n\nسیستم از این داده برای بهبود استفاده خواهد کرد.\nاکنون می‌توانید به گفتگوی عادی ادامه دهید.",
-                reply_markup=MAIN_KEYBOARD,
-                parse_mode=ParseMode.MARKDOWN
-            )
+            result = await eadl_manager.resolve_case(case_id, user_id, "CORRECT", comment)
+            message = {"PENDING": "اصلاحیه در انتظار تأیید مستقل است.",
+                       "REVIEWED": "بازبینی تکمیل شد.",
+                       "DISPUTED": "اختلاف ثبت شد و اصلاحیه منتشر نشد."}.get(result, "رأی تازه‌ای ثبت نشد.")
+            await update.message.reply_text(message, reply_markup=MAIN_KEYBOARD)
         except Exception as e:
             logger.error(f"EADL resolve error: {e}")
             await update.message.reply_text("❌ خطا در ثبت نظر.", reply_markup=MAIN_KEYBOARD)

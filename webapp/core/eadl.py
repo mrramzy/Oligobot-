@@ -35,6 +35,8 @@ def _normalize_case(raw: Dict[str, Any]) -> Dict[str, Any]:
             status = "rejected"
         else:
             status = "needs_revision"
+    elif status_raw == "disputed":
+        status = "disputed"
     else:
         status = "pending"
 
@@ -64,7 +66,7 @@ def _normalize_verdict(verdict: str) -> str:
         "NEEDS_REVISION": "CORRECT",
         "CORRECT": "CORRECT",
     }
-    return mapping.get(v, "CORRECT")
+    return mapping.get(v, "INVALID")
 
 
 class EADLEngine:
@@ -78,6 +80,7 @@ class EADLEngine:
         try:
             from eadl_manager import EADLManager
             self._manager = EADLManager()
+            self._manager.extra_reviewers = set(getattr(settings, "EXPERT_USER_IDS", []) or []) | set(getattr(settings, "ADMIN_USER_IDS", []) or [])
         except Exception:
             self._manager = None
 
@@ -137,7 +140,7 @@ class EADLEngine:
     async def get_pending_cases(self, expert_id: int, limit: int = 20) -> Dict[str, Any]:
         if not self._manager:
             return {"cases": [], "total": 0}
-        pending = await self._manager.get_pending_cases()
+        pending = await self._manager.get_pending_cases(expert_id)
         normalized = [_normalize_case(c) for c in pending[:limit]]
         return {"cases": normalized, "total": len(pending)}
 
@@ -164,14 +167,20 @@ class EADLEngine:
         if not case:
             return {"success": False, "message": "Case not found"}
 
-        await self._manager.resolve_case(
+        if comment and self._manager.semantic_store is None:
+            from config import EADL_ENABLED
+            if EADL_ENABLED:
+                from eadl_semantic_store import get_semantic_store
+                self._manager.semantic_store = get_semantic_store()
+        status = await self._manager.resolve_case(
             case_id=case_id,
             reviewer_id=expert_id,
             verdict=norm_verdict,
             comment=comment or "",
         )
         return {
-            "success": True,
+            "success": status in {"PENDING", "DISPUTED", "REVIEWED"},
+            "status": status,
             "case_id": case_id,
             "verdict": norm_verdict,
             "reviewed_at": datetime.now(timezone.utc).isoformat(),
