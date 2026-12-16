@@ -92,3 +92,15 @@ async def test_distinct_managers_share_case_lock(manager):
                                   other.resolve_case(cid, 102, "APPROVE"))
     assert sorted(states) == ["PENDING", "REVIEWED"]
     assert len((await manager.get_case(cid))["reviews"]) == 2
+
+
+@pytest.mark.asyncio
+async def test_visual_priority_respects_existing_votes(manager):
+    flagged = await manager.submit_case(10, "example", "answer", "hematology", [],
+                                        {"case_type": "IMAGE", "visual_review": True})
+    normal = await submit(manager)
+    assert [c["id"] for c in await manager.get_pending_cases(101)] == [flagged, normal]
+    assert await manager.resolve_case(flagged, 101, "APPROVE") == "PENDING"
+    assert [c["id"] for c in await manager.get_pending_cases(101)] == [normal]
+    assert (await manager.get_pending_cases(102))[0]["id"] == flagged
+    manager.semantic_store.add_correction.assert_not_awaited()

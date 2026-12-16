@@ -116,3 +116,20 @@ if __name__ == "__main__":
     if args.output.exists():
         parser.error("Use a new output path to retain your previous gallery")
     print("Unique reference crops:", build(args.train, args.output))
+
+
+def review_flag(answer, result):
+    """Weak queue signal only. Do not infer a diagnosis from free text."""
+    names = {
+        "neutrophil": "نوتروفیل", "monocyte": "مونوسیت",
+        "lymphocyte": "لنفوسیت", "eosinophil": "ائوزینوفیل",
+        "basophil": "بازوفیل",
+    }
+    labels = result.get("labels", [])
+    if len(labels) != 5 or not set(labels).issubset(names):
+        return False
+    answer = answer.lower().replace("ي", "ی").replace("\u200c", "")
+    mentions = [label for label, fa in names.items()
+                if fa in answer or re.search(r"\b" + label + r"s?\b", answer)]
+    return len(mentions) == 1 and any(
+        labels.count(label) >= 4 and label != mentions[0] for label in names)

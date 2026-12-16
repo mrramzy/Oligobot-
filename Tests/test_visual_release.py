@@ -62,3 +62,14 @@ def test_incomplete_generation():
     assert checked_completion(response, 0) is None
     choice.finish_reason = "content_filter"
     assert checked_completion(response, 0) == UNAVAILABLE
+
+
+def test_review_flag_is_a_queue_signal_only():
+    from visual_index import review_flag
+    result = {"labels": ["neutrophil"] * 4 + ["eosinophil"]}
+    assert review_flag("ائوزینوفیل", result)
+    assert review_flag("Eosinophil", result)
+    assert not review_flag("نوتروفیل", result)
+    assert not review_flag("ائوزینوفیل یا نوتروفیل", result)
+    assert not review_flag("monocyte", {"unavailable": True})
+    assert not review_flag("monocyte", {"labels": ["neutrophil"] * 3 + ["eosinophil"] * 2})

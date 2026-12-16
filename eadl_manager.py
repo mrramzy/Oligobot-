@@ -199,8 +199,8 @@ class EADLManager:
         all_cases = await asyncio.to_thread(self._load_json, self.cases_path, {})
         pending = [c for c in all_cases.values() if c["status"] == "PENDING"
                    and str(reviewer_id) not in c.get("reviews", {})]
-        # Sort by newest first
-        return sorted(pending, key=lambda x: x["timestamp"], reverse=True)
+        return sorted(pending, key=lambda x: (
+            bool(x.get("meta", {}).get("visual_review")), x["timestamp"]), reverse=True)
 
     async def disputed_cases(self) -> List[Dict]:
         cases = await asyncio.to_thread(self._load_json, self.cases_path, {})

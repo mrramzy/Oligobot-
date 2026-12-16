@@ -1098,7 +1098,8 @@
                     esc(c.id) +
                     "</button>",
                   esc(c.domain),
-                  esc(c.kind),
+                  esc(c.kind) + (c.visual_review
+                    ? " · " + t("نیاز به بررسی شباهت تصویری", "Check image similarity") : ""),
                   num(c.votes),
                   pill(
                     stateLabels()[c.status] || c.status,

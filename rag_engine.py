@@ -709,6 +709,9 @@ class RAGSystem:
                 retrieved_docs=retrieved_docs, llm_response=llm_response_text,
                 show_references=strategy.get("show_references", True)
             )
+            if eadl_meta.get("visual_shadow") and final_answer:
+                from visual_index import review_flag
+                eadl_meta["visual_review"] = review_flag(final_answer, eadl_meta["visual_shadow"])
             sources_text = ""
 
             # ✅ FIX BUG-001: Cache is managed centrally in app.py to prevent per-user isolation issues.

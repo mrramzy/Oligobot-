@@ -73,8 +73,10 @@ def overview(data):
     experts = set(team.get("experts", [])) | set(team.get("admins", [])) | set(config.ADMIN_USER_IDS)
     queue = [{"id": c.get("id"), "domain": c.get("domain"), "status": c.get("status"),
               "timestamp": c.get("timestamp"), "votes": len(c.get("reviews", {})),
+              "visual_review": bool(c.get("meta", {}).get("visual_review")),
               "kind": c.get("meta", {}).get("case_type", "TEXT")} for c in cases.values()]
-    queue.sort(key=lambda c: c["timestamp"] or 0, reverse=True)
+    queue.sort(key=lambda c: (c["status"] == "PENDING" and c["visual_review"],
+                              c["timestamp"] or 0), reverse=True)
     resources = {
         "telegram": bool(config.TELEGRAM_TOKEN),
         "faiss": all((Path(config.FAISS_BRAIN_PATH) / f).is_file() for f in ["index.faiss", "index.pkl"]),
