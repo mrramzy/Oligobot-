@@ -62,3 +62,22 @@ async def test_explicit_endorsement(manager, kind):
         md = store.db.add_texts.call_args.kwargs["metadatas"][0]
         assert md["confirmations"] == 2 and "correct_answer" not in md
         store.db.similarity_search_with_relevance_scores.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_dispute_round_isolation(manager):
+    manager.config["admins"] = [105]
+    cid = await submit(manager)
+    await manager.resolve_case(cid, 101, "CORRECT", "A")
+    await manager.resolve_case(cid, 102, "CORRECT", "B")
+    assert len(await manager.disputed_cases()) == 1
+    new_id = await manager.reopen_dispute(cid, 105)
+    assert new_id and cid != new_id
+    assert not await manager.reopen_dispute(cid, 105)
+    assert not await manager.disputed_cases()
+    old = await manager.get_case(cid)
+    assert len(old["reviews"]) == 2 and old["next_round"] == new_id
+    assert await manager.resolve_case(cid, 103, "ENDORSE") == "CLOSED"
+    assert await manager.resolve_case(new_id, 103, "ENDORSE") == "INVALID"
+    assert await manager.resolve_case(new_id, 103, "APPROVE") == "PENDING"
+    manager.semantic_store.add_correction.assert_not_awaited()

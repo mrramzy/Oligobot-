@@ -186,6 +186,30 @@ class EADLManager:
         # Sort by newest first
         return sorted(pending, key=lambda x: x["timestamp"], reverse=True)
 
+    async def disputed_cases(self) -> List[Dict]:
+        cases = await asyncio.to_thread(self._load_json, self.cases_path, {})
+        return sorted((case for case in cases.values() if case["status"] == "DISPUTED"),
+                      key=lambda case: case["timestamp"])
+
+    async def reopen_dispute(self, case_id: str, admin_id: int):
+        """Retire the disputed round and issue a new ID to invalidate old buttons."""
+        from config import ADMIN_USER_IDS
+        if not (self.is_admin(admin_id) or admin_id in ADMIN_USER_IDS):
+            return None
+        async with self.lock:
+            cases = await asyncio.to_thread(self._load_json, self.cases_path, {})
+            old = cases.get(case_id)
+            if not old or old["status"] != "DISPUTED":
+                return None
+            new_id = uuid.uuid4().hex[:16]
+            now = time.time()
+            new = {key: old[key] for key in ("user_id", "query", "response", "domain", "keywords", "meta")}
+            new.update(id=new_id, previous_round=case_id, timestamp=now, status="PENDING")
+            old.update(status="SUPERSEDED", next_round=new_id, reopened_by=admin_id, reopened_at=now)
+            cases[new_id] = new
+            await self._save_data(cases, self.cases_path)
+            return new_id
+
     async def get_case(self, case_id: str) -> Dict:
         all_cases = await asyncio.to_thread(self._load_json, self.cases_path, {})
         return all_cases.get(case_id)

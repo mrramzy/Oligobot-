@@ -51,6 +51,12 @@ async def show_expert_dashboard(update: Update, context: ContextTypes.DEFAULT_TY
     
     # Admin Only: Manage Requests
     if eadl.is_admin(user_id) or user_id in ADMIN_USER_IDS:
+        disputed = await eadl.disputed_cases()
+        if disputed:
+            text += f"\nکیس‌های اختلافی: {len(disputed)}"
+        for case in disputed[:8]:
+            keyboard.append([InlineKeyboardButton(f"⚖️ {case['domain']} · {case['id']}",
+                                                   callback_data=f"eadl:dispute:{case['id']}")])
         keyboard.append([InlineKeyboardButton("👥 مدیریت درخواست‌های عضویت", callback_data="eadl:admin_reqs")])
 
     keyboard.append([InlineKeyboardButton("🔄 بروزرسانی لیست", callback_data="eadl:refresh")])
@@ -76,7 +82,7 @@ async def handle_eadl_callback(update: Update, context: ContextTypes.DEFAULT_TYP
     if action in {"act", "comment", "view"} and not eadl.is_authorized(query.from_user.id):
         await query.answer("دسترسی محدود", show_alert=True)
         return
-    if action in {"approve_user", "reject_user"} and not (eadl.is_admin(query.from_user.id) or query.from_user.id in ADMIN_USER_IDS):
+    if action in {"approve_user", "reject_user", "dispute", "reopen"} and not (eadl.is_admin(query.from_user.id) or query.from_user.id in ADMIN_USER_IDS):
         await query.answer("دسترسی محدود", show_alert=True)
         return
     if action in {"refresh", "view", "comment"}:
@@ -136,6 +142,27 @@ async def handle_eadl_callback(update: Update, context: ContextTypes.DEFAULT_TYP
         await show_expert_dashboard(update, context)
         return
 
+    if action == "dispute":
+        case = await eadl.get_case(parts[2])
+        if not case or case["status"] != "DISPUTED":
+            await query.answer("این دور بسته شده است.")
+            return
+        await query.answer()
+        summary = [f"اختلاف داوران در کیس {case['id']}", case["query"][:500], case["response"][:800]]
+        for i, review in enumerate(case["reviews"].values(), 1):
+            summary.append(f"{i}. {review['verdict']} {review['comment'][:350]}")
+        summary.append("شروع دور تازه، سابقهٔ قبلی را نگه می‌دارد و هیچ نظری را منتشر نمی‌کند.")
+        buttons = [[InlineKeyboardButton("شروع دور تازه", callback_data=f"eadl:reopen:{case['id']}")],
+                   [InlineKeyboardButton("بازگشت", callback_data="eadl:refresh")]]
+        await query.edit_message_text("\n\n".join(summary), reply_markup=InlineKeyboardMarkup(buttons))
+        return
+
+    if action == "reopen":
+        new_id = await eadl.reopen_dispute(parts[2], query.from_user.id)
+        await query.answer("دور جدید ایجاد شد." if new_id else "این دور بسته شده است.")
+        await show_expert_dashboard(update, context)
+        return
+
     if action == "view":
         case_id = parts[2]
         case = await eadl.get_case(case_id)
@@ -144,9 +171,8 @@ async def handle_eadl_callback(update: Update, context: ContextTypes.DEFAULT_TYP
             await query.edit_message_text("❌ کیس یافت نشد یا منقضی شده است.", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 بازگشت", callback_data="eadl:refresh")]]))
             return
 
-        # Escape special chars to prevent Markdown parsing errors
+        # Use plain text so reviewers see the original wording.
         safe_query = case['query'][:800]
-        # Truncate response and escape it (raw text preview) to avoid broken markdown tags
         safe_response = case['response'][:1700]
         safe_keywords = ', '.join(case['keywords'])[:300]
         safe_domain = case['domain']

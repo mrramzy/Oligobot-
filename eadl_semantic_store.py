@@ -138,7 +138,7 @@ class EADLSemanticStore:
 
     def build_injection_text(self, corrections: List[Dict[str, Any]]) -> str:
         """اصلاحیه‌های بازیابی‌شده را به یک پیام system برای تزریق به LLM تبدیل می‌کند.
-        لحن بر اساس اجماع: تأییدشده توسط چند متخصص = قوی؛ تک‌متخصص = مقدماتی/با احتیاط."""
+        نظرهای کمتر از حد نصاب وارد پاسخ نمی‌شوند."""
         if not corrections:
             return ""
         from config import EADL_MIN_CONSENSUS

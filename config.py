@@ -153,12 +153,8 @@ EADL_TOP_K = _env_int("EADL_TOP_K", 3)
 EADL_SIM_THRESHOLD = _env_float("EADL_SIM_THRESHOLD", 0.70)
 # کیس‌های REVIEWED قدیمی‌تر از این تعداد روز از صف JSON هرس می‌شوند (دانش در eadl_index می‌ماند)
 EADL_CASE_RETENTION_DAYS = _env_int("EADL_CASE_RETENTION_DAYS", 30)
-# 🗳️ وزن‌دهی اجماع: اصلاحیه‌ای که حداقل این تعداد متخصصِ مستقل تأییدش کرده‌اند «معتبر» شمرده
-# می‌شود و با لحن قوی تزریق می‌شود؛ کمتر از آن = «نظر مقدماتی، با احتیاط» (ایمنی پزشکی).
-EADL_MIN_CONSENSUS = _env_int("EADL_MIN_CONSENSUS", 2)
-# دو اصلاحیه با شباهت معناییِ بالاتر از این آستانه، «هم‌موضوع» تلقی می‌شوند و به‌جای رکورد
-# تکراری، شمارنده‌ی تأیید (confirmations) همان رکورد بالا می‌رود (اجماع واقعی، نه تکرار).
-EADL_CONSENSUS_MATCH_THRESHOLD = _env_float("EADL_CONSENSUS_MATCH_THRESHOLD", 0.85)
+# Only distinct votes on a single case can establish agreement.
+EADL_MIN_CONSENSUS = max(2, _env_int("EADL_MIN_CONSENSUS", 2))
 
 # ==========================================
 # 🖼️ ATLAS — Vision-to-Text Image Indexing
