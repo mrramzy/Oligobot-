@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>داوری مورفولوژی الیگوبات</title>
+<style>
+  * { box-sizing: border-box }
+  body { font: 16px/1.8 system-ui,sans-serif; color: #153333; background: #f3faf8; margin: 0 }
+  main { max-width: 800px; margin: auto; padding: 18px }
+  h1 { font-size: 1.6rem; margin: 0 }
+  article { background: white; border: 1px solid #add2c8; border-radius: 12px; padding: 16px }
+  img { display: block; width: min(100%, 480px); margin: auto; border-radius: 8px }
+  label { display: grid; grid-template-columns: 1fr 2fr; align-items: center; gap: 8px; margin: 10px 0 }
+  select,button { font: inherit; border: 1px solid #59877d; border-radius: 6px; padding: 6px 10px; background: white; color: inherit }
+  button:disabled { opacity: .5 }
+  #export { color: white; background: #125648; margin-inline-start: auto }
+  nav { display: flex; gap: 8px; flex-wrap: wrap; margin-block-start: 12px }
+  @media(max-width: 480px) { label { grid-template-columns: 1fr; gap: 2px } }
+</style>
+<main>
+  <h1>داوری مورفولوژی الیگوبات</h1>
+  <p>برای سلول سفید مرکزی، هر سه ویژگی را از روی تصویر ثبت کنید. در صورت نامشخص بودن، «نامشخص» را انتخاب کنید. اگر ویژگی دیده می‌شود اما در گزینه‌ها نیست، «خارج از گزینه‌ها» را انتخاب کنید.</p>
+  <article>
+    <p id="progress" aria-live="polite"></p>
+    <img id="image" alt="تصویر لام خون برای داوری">
+    <div id="fields"></div>
+  </article>
+  <nav>
+    <button id="prev">قبلی</button>
+    <button id="next">بعدی</button>
+    <button id="export">دانلود برچسب‌ها</button>
+  </nav>
+  <p>داوری را مستقل انجام دهید. پاسخ‌ها تا زمان دانلود در همین صفحه می‌مانند و با بستن یا تازه‌سازی آن پاک می‌شوند.</p>
+</main>
+<script>
+  const {cases,options} = __REVIEW_DATA__;
+  const words = {
+    nuclear_shape:"شکل هسته", granules:"گرانول‌ها", cytoplasm:"سیتوپلاسم",
+    bilobed:"دولوبی", multilobed:"چندلوبی", round:"گرد", kidney_shaped:"کلیوی",
+    coarse_orange_red:"درشت نارنجی‌ـ‌قرمز", dense_dark_purple:"متراکم بنفش تیره",
+    fine_pale:"ریز و کم‌رنگ", narrow_blue_rim:"حاشیهٔ آبی باریک",
+    abundant_gray_blue:"فراوان خاکستری‌ـ‌آبی", other:"خارج از گزینه‌ها", unknown:"نامشخص"
+  };
+  const byId = id => document.getElementById(id);
+  const answers = Object.fromEntries(cases.map(c => [c.id, {}]));
+  let index = 0;
+  const complete = row => Object.keys(row).length === Object.keys(options).length;
+  function progress() {
+    const total = Object.values(answers).filter(complete).length;
+    byId("progress").textContent = `تصویر ${index+1} از ${cases.length} · ${total} تصویر کامل`;
+    byId("export").disabled = total !== cases.length;
+  }
+  function show() {
+    const item = cases[index];
+    byId("image").src = item.src;
+    byId("fields").replaceChildren();
+    for (const [key, choices] of Object.entries(options)) {
+      const label = document.createElement("label");
+      label.append(words[key]);
+      const select = document.createElement("select");
+      select.add(new Option("انتخاب کنید", ""));
+      for (const choice of choices) select.add(new Option(words[choice], choice));
+      select.value = answers[item.id][key] || "";
+      select.onchange = () => {
+        if (select.value) answers[item.id][key] = select.value;
+        else delete answers[item.id][key];
+        progress();
+      };
+      label.append(select);
+      byId("fields").append(label);
+    }
+    byId("prev").disabled = index === 0;
+    byId("next").disabled = index === cases.length-1;
+    progress();
+  }
+  byId("prev").onclick = () => { index--; show(); };
+  byId("next").onclick = () => { index++; show(); };
+  byId("export").onclick = () => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(answers,null,2)],{type:"application/json"}));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "oligobot-morphology-review.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  show();
+</script>
+</html>
