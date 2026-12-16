@@ -70,6 +70,25 @@ def parse_guide(comment):
     return required, text.strip()
 
 
+def reviewed_image_guide(case, minimum_votes):
+    """Return structured guidance only for eligible, active reviewed image cases."""
+    if not isinstance(case, dict):
+        return None
+    meta = case.get("meta")
+    if (not isinstance(meta, dict) or meta.get("case_type") != "IMAGE"
+            or case.get("domain") != "hematology" or case.get("status") != "REVIEWED"
+            or case.get("verdict") != "REJECT" or "image_guide_withdrawal" in case):
+        return None
+    comment = case.get("comment")
+    votes = case.get("reviews")
+    if not isinstance(votes, dict) or len(votes) < max(2, minimum_votes) or any(
+        not isinstance(v, dict) or v.get("verdict") != "REJECT" or v.get("comment") != comment
+        for v in votes.values()
+    ):
+        return None
+    return parse_guide(comment)
+
+
 def match_reviewed_guides(cases, observed, minimum_votes):
     """Return a count and whether all matched reviewers' guides agree."""
     observed = observations(observed)
@@ -77,20 +96,7 @@ def match_reviewed_guides(cases, observed, minimum_votes):
         return {"matches": 0, "conflicting": False}
     matched = []
     for case in cases:
-        if not isinstance(case, dict):
-            continue
-        if (case.get("domain") != "hematology" or case.get("status") != "REVIEWED"
-                or case.get("verdict") != "REJECT"
-                or (case.get("meta") or {}).get("case_type") != "IMAGE"):
-            continue
-        comment = case.get("comment")
-        votes = case.get("reviews") or {}
-        if not isinstance(votes, dict) or len(votes) < max(2, minimum_votes) or any(
-            not isinstance(v, dict) or v.get("verdict") != "REJECT" or v.get("comment") != comment
-            for v in votes.values()
-        ):
-            continue
-        guide = parse_guide(comment)
+        guide = reviewed_image_guide(case, minimum_votes)
         if guide is None:
             continue
         required, note = guide

@@ -94,3 +94,34 @@ def test_image_review_detail_filters_visual_metadata(dashboard):
     assert response.json()["visual_review"] is True
     assert response.json()["image_memory_shadow"] == {"matches": 2, "conflicting": True}
     assert "private location" not in response.text
+
+
+def test_withdraw_image_guide_route(dashboard, monkeypatch, tmp_path):
+    from pathlib import Path
+
+    client, _ = dashboard
+    monkeypatch.setattr(config, "ADMIN_USER_IDS", [900])
+    monkeypatch.setattr(config, "EADL_MEMORY_PATH", str(tmp_path / "memory.json"))
+    path = Path(config.EADL_CASES_PATH)
+    cases = json.loads(path.read_text())
+    guide = json.dumps({"requires": {"nuclear_shape": "bilobed", "granules": "coarse_orange_red"},
+                        "guidance": "Check the staining."})
+    cases["b"] = {
+        "id": "b", "domain": "hematology", "status": "REVIEWED", "verdict": "REJECT",
+        "comment": guide, "meta": {"case_type": "IMAGE"},
+        "reviews": {str(i): {"verdict": "REJECT", "comment": guide} for i in (3, 4)},
+    }
+    path.write_text(json.dumps(cases))
+    url = "/api/reviews/b/withdraw-image-guide?admin_id=900"
+    assert client.get("/api/reviews/b?admin_id=900").json()["image_guide_active"] is True
+    assert client.post(url, headers={"X-Admin-Secret": "bad"}, json={"reason": "why"}).status_code == 401
+    assert client.post(url.replace("900", "4"), json={"reason": "why"}).status_code == 403
+    assert client.post(url.replace("/b/", "/missing/"), json={"reason": "why"}).status_code == 404
+    assert client.post(url.replace("/b/", "/a/"), json={"reason": "why"}).status_code == 409
+    assert client.post(url, json={"reason": "  "}).status_code == 422
+    assert client.post(url, json={"reason": "  Inconsistent second review  "}).json()["status"] == "withdrawn"
+    updated = client.get("/api/reviews/b?admin_id=900").json()
+    assert updated["image_guide_active"] is False
+    assert updated["image_guide_withdrawal"]["reason"] == "Inconsistent second review"
+    assert updated["image_guide_withdrawal"]["admin_id"] == 900
+    assert updated["reviews"] == cases["b"]["reviews"]

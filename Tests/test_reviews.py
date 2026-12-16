@@ -1,3 +1,4 @@
+import json
 import asyncio
 from unittest.mock import AsyncMock, MagicMock
 
@@ -118,3 +119,33 @@ async def test_reviewed_image_candidates_follow_case_lifecycle(manager):
     assert await manager.resolve_case(cid, 102, "ENDORSE") == "REVIEWED"
     assert await manager.image_guide_candidates(observed) == {"matches": 1, "conflicting": False}
     manager.semantic_store.add_correction.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_withdraw_guide_is_admin_only_and_preserves_audit(manager):
+    observed = {"nuclear_shape": "bilobed", "granules": "coarse_orange_red"}
+    cid = await submit(manager, "IMAGE")
+    guide = json.dumps({"requires": observed, "guidance": "Check the staining."})
+    manager.config["admins"] = [105, 106]
+    await manager.resolve_case(cid, 101, "CORRECT", guide)
+    await manager.resolve_case(cid, 102, "ENDORSE")
+    before = await manager.get_case(cid)
+    assert (await manager.image_guide_candidates(observed))["matches"] == 1
+    assert await manager.withdraw_image_guide(cid, 101, "Reason") == "UNAUTHORIZED"
+    assert await manager.withdraw_image_guide(cid, 105, "    ") == "INVALID_REASON"
+    other = EADLManager(manager.storage_path, manager.config_path)
+    other.config = manager.config
+    assert await asyncio.gather(
+        manager.withdraw_image_guide(cid, 105, "First reason"),
+        other.withdraw_image_guide(cid, 106, "Second reason"),
+    ) == ["WITHDRAWN", "WITHDRAWN"]
+
+    after = await other.get_case(cid)
+    record = after.pop("image_guide_withdrawal")
+    assert after == before
+    assert (record["admin_id"], record["reason"]) in {(105, "First reason"), (106, "Second reason")}
+    assert record["time"] >= before["review_time"]
+    assert (await other.image_guide_candidates(observed))["matches"] == 0
+    assert (await other.get_stats("hematology", []))["total_feedback"] == 1
+    assert await other.withdraw_image_guide(cid, 106, "Another reason") == "WITHDRAWN"
+    assert (await manager.get_case(cid))["image_guide_withdrawal"] == record

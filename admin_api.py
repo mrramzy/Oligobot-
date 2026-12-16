@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 import config
 from admin_overview import overview
 from eadl_manager import EADLManager
+from eadl_image_memory import reviewed_image_guide
 from visual_index import LABELS as VISUAL_LABELS
 from typing import Optional
 import json as json_mod
@@ -38,6 +39,10 @@ from subscription_manager import (
 # ==========================================
 # PYDANTIC MODELS
 # ==========================================
+
+class WithdrawGuideRequest(BaseModel):
+    reason: str = Field(min_length=1, max_length=500)
+
 
 class SetTierRequest(BaseModel):
     user_id: int
@@ -140,6 +145,12 @@ async def review_details(case_id: str, admin_id: int = Depends(get_admin)):
     details = {k: case.get(k) for k in ("id", "status", "query", "response", "reviews", "comment")}
     meta = case.get("meta") or {}
     if meta.get("case_type") == "IMAGE":
+        details["image_guide_active"] = reviewed_image_guide(case, config.EADL_MIN_CONSENSUS) is not None
+        withdrawal = case.get("image_guide_withdrawal")
+        if isinstance(withdrawal, dict):
+            details["image_guide_withdrawal"] = {
+                k: withdrawal.get(k) for k in ("admin_id", "time", "reason")
+            }
         shadow = meta.get("visual_shadow") or {}
         labels = shadow.get("labels", [])
         if isinstance(labels, list):
@@ -152,6 +163,21 @@ async def review_details(case_id: str, admin_id: int = Depends(get_admin)):
                 "conflicting": memory.get("conflicting") is True,
             }
     return details
+
+
+@app.post("/api/reviews/{case_id}/withdraw-image-guide")
+async def withdraw_image_guide(case_id: str, request: WithdrawGuideRequest,
+                               admin_id: int = Depends(get_admin)):
+    status = await EADLManager().withdraw_image_guide(case_id, admin_id, request.reason)
+    if status == "NOT_FOUND":
+        raise HTTPException(404, "Case unavailable")
+    if status == "UNAUTHORIZED":
+        raise HTTPException(403, "Not an admin")
+    if status == "INVALID_REASON":
+        raise HTTPException(422, "A reason is required")
+    if status != "WITHDRAWN":
+        raise HTTPException(409, "No active reviewed image guide")
+    return {"status": "withdrawn"}
 
 
 @app.post("/api/reviews/{case_id}/reopen")

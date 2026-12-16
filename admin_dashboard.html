@@ -1265,12 +1265,26 @@
                 String(c.image_memory_shadow.matches) + (c.image_memory_shadow.conflicting
                   ? " · " + t("راهنماهای متفاوت", "Different guidance") : ""))
             : "") +
+          (c.image_guide_withdrawal
+            ? info(t("دلیل خروج اصلاحیه از بازیابی", "Reason for withdrawing the guide"),
+                c.image_guide_withdrawal.reason) +
+              info(t("زمان خروج از بازیابی", "Withdrawn at"),
+                new Date(c.image_guide_withdrawal.time * 1000).toLocaleString(t("fa-IR", "en")))
+            : "") +
           Object.entries(c.reviews || {})
             .map(([uid, v]) =>
               info(esc(uid) + " · " + esc(v.verdict), v.comment),
             )
             .join("") +
           "</div>" +
+          (c.image_guide_active
+            ? '<form id="withdraw-guide" class="stack gutter"><label for="withdraw-reason">' +
+              t("دلیل خروج اصلاحیه از بازیابی", "Reason for withdrawing the guide") +
+              '</label><textarea id="withdraw-reason" rows="2" maxlength="500" required></textarea>' +
+              '<button type="submit">' +
+              t("خارج کردن اصلاحیه از بازیابی", "Withdraw guide from retrieval") +
+              "</button></form>"
+            : "") +
           (c.status === "DISPUTED"
             ? '<button class="primary" id="reopen">' +
               t("بازگشایی برای داوری مجدد", "Open new review round") +
@@ -1280,6 +1294,28 @@
         if ($("#reopen"))
           $("#reopen").onclick = () =>
             changeReview(url + "/reopen", $("#reopen").textContent);
+        const withdrawal = $("#withdraw-guide");
+        if (withdrawal) {
+          withdrawal.onsubmit = async (event) => {
+            event.preventDefault();
+            const reason = $("#withdraw-reason").value.trim();
+            if (!reason) {
+              notify(t("دلیل را وارد کنید", "Enter a reason"));
+              return;
+            }
+            const button = withdrawal.querySelector("button");
+            button.disabled = true;
+            try {
+              await api(url + "/withdraw-image-guide", { reason });
+              if (modal.open && withdrawal.isConnected) modal.close();
+              notify(t("اصلاحیه از بازیابی خارج شد", "Guide withdrawn from retrieval"));
+              await load();
+            } catch (err) {
+              button.disabled = false;
+              notify(err.message);
+            }
+          };
+        }
         modal.showModal();
       } catch (err) {
         notify(err.message);

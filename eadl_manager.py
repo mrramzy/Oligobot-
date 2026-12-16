@@ -226,6 +226,32 @@ class EADLManager:
             await self._save_data(cases, self.cases_path)
             return new_id
 
+    async def withdraw_image_guide(self, case_id: str, admin_id: int, reason: str):
+        """Withdraw a guide without editing the associated review or its votes."""
+        from config import ADMIN_USER_IDS, EADL_MIN_CONSENSUS
+        from eadl_image_memory import reviewed_image_guide
+
+        if admin_id not in ADMIN_USER_IDS and not self.is_admin(admin_id):
+            return "UNAUTHORIZED"
+        reason = reason.strip()
+        if not 1 <= len(reason) <= 500:
+            return "INVALID_REASON"
+
+        async with self.lock, AsyncFileLock(str(self.cases_path) + ".lock", timeout=5):
+            cases = await asyncio.to_thread(self._load_json, self.cases_path, {})
+            case = cases.get(case_id)
+            if case is None:
+                return "NOT_FOUND"
+            if "image_guide_withdrawal" in case:
+                return "WITHDRAWN"
+            if reviewed_image_guide(case, EADL_MIN_CONSENSUS) is None:
+                return "INELIGIBLE"
+            case["image_guide_withdrawal"] = {
+                "admin_id": admin_id, "reason": reason, "time": time.time(),
+            }
+            await self._save_data(cases, self.cases_path)
+        return "WITHDRAWN"
+
     async def image_guide_candidates(self, observed: Dict) -> Dict:
         from config import EADL_MIN_CONSENSUS
         from eadl_image_memory import match_reviewed_guides, observations
