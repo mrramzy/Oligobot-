@@ -11,7 +11,7 @@ import asyncio
 import structlog
 from telegram import Update, ReplyKeyboardMarkup, KeyboardButton, InlineKeyboardMarkup, InlineKeyboardButton
 from telegram.constants import ChatAction, ParseMode
-from telegram.error import BadRequest
+from telegram.error import BadRequest, TelegramError
 from telegram.ext import ContextTypes
 
 # Local Imports
@@ -25,6 +25,7 @@ from user_manager import UserManager
 from subscription_manager import subscription_manager
 from protocol_enforcer import protocol_enforcer
 from input_validator import InputValidator
+from completion_guard import UNAVAILABLE
 from utils import (
     extract_text_from_file,
     sanitize_for_llm,
@@ -504,7 +505,7 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Handles photos with caption validation and structured logging."""
     user_id = update.effective_user.id
     caption = update.message.caption or "تحلیل تصویر"
-    log = logger.bind(user_id=user_id, caption=caption, update_id=update.update_id)
+    log = logger.bind(user_id=user_id, update_id=update.update_id)
     log.info("handle_photo.received")
 
     user_manager = context.bot_data["user_manager"]
@@ -536,7 +537,7 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text(f"❌ کپشن تصویر نامعتبر است: {e}")
             return
 
-    msg = await update.message.reply_text("🔬 در حال پردازش تصویر و جستجو...", reply_markup=MAIN_KEYBOARD)
+    progress = await update.message.reply_text("🔬 در حال پردازش تصویر و جستجو...", reply_markup=MAIN_KEYBOARD)
     
     try:
         from PIL import Image
@@ -550,25 +551,34 @@ async def handle_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         show_references = user_manager.get_show_references(user_id)
         response_text, sources, eadl_meta = await handle_user_message(user_id=user_id, text=caption, image=image, show_references=show_references, intent=Intent.DIAGNOSTIC)
 
-        cleaned = InputValidator().sanitize_output(response_text)
-        
-        case_id = str(uuid.uuid4())[:8]
-        log.info("handle_photo.sending_response", case_id=case_id)
-        await msg.delete()
-        
+        cleaned = InputValidator().sanitize_output(response_text).strip()
+        if not cleaned:
+            await update.message.reply_text(UNAVAILABLE, reply_markup=MAIN_KEYBOARD)
+            return
+
         await send_smart_message(update, cleaned, reply_markup=MAIN_KEYBOARD)
-        if eadl:
-             eadl_meta["case_type"] = "IMAGE"
-             await eadl.submit_case(
-                 user_id, caption, cleaned,
-                 eadl_meta.get("domain", "general"),
-                 eadl_meta.get("keywords", []),
-                 eadl_meta,
-             )
-             
-    except Exception as e:
-        log.error("handle_photo.error", error=str(e), exc_info=True)
+
+    except Exception as exc:
+        log.error("handle_photo.error", error_type=type(exc).__name__)
         await update.message.reply_text("❌ خطا در تحلیل تصویر.")
+        return
+    finally:
+        try:
+            await progress.delete()
+        except TelegramError as exc:
+            log.warning("handle_photo.cleanup_failed", error_type=type(exc).__name__)
+
+    if eadl and eadl_meta.get("domain") and cleaned != UNAVAILABLE:
+        try:
+            await eadl.submit_case(
+                user_id, caption, cleaned,
+                eadl_meta["domain"],
+                eadl_meta.get("keywords", []),
+                {**eadl_meta, "case_type": "IMAGE"},
+            )
+        except Exception as exc:
+            log.error("handle_photo.review_queue_error", error_type=type(exc).__name__)
+
 
 async def handle_document(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Handles documents with caption validation and structured logging."""

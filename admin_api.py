@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 import config
 from admin_overview import overview
 from eadl_manager import EADLManager
+from visual_index import LABELS as VISUAL_LABELS
 from typing import Optional
 import json as json_mod
 
@@ -136,7 +137,15 @@ async def review_details(case_id: str, admin_id: int = Depends(get_admin)):
     case = await EADLManager().get_case(case_id)
     if not case:
         raise HTTPException(404, "Case unavailable")
-    return {k: case.get(k) for k in ("id", "status", "query", "response", "reviews", "comment")}
+    details = {k: case.get(k) for k in ("id", "status", "query", "response", "reviews", "comment")}
+    meta = case.get("meta") or {}
+    if meta.get("case_type") == "IMAGE":
+        shadow = meta.get("visual_shadow") or {}
+        labels = shadow.get("labels", [])
+        if isinstance(labels, list):
+            details["visual_labels"] = [label for label in labels[:5] if label in VISUAL_LABELS]
+        details["visual_review"] = bool(meta.get("visual_review"))
+    return details
 
 
 @app.post("/api/reviews/{case_id}/reopen")

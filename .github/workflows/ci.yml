@@ -23,7 +23,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install fastapi uvicorn pydantic pydantic-settings \
             python-multipart python-dotenv "python-jose[cryptography]" httpx pytest pytest-asyncio \
-            structlog filelock rank-bm25 pillow numpy pandas pytz python-docx PyMuPDF python-telegram-bot
+            structlog filelock rank-bm25 pillow numpy pandas pytz python-docx PyMuPDF python-telegram-bot "google-genai>=2.0.0"
 
       - name: Compile all modules (syntax gate)
         run: |

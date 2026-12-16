@@ -1250,6 +1250,16 @@
           '</h2><button id="close">✕</button></div><div class="stack gutter" style="white-space:pre-wrap;overflow-wrap:anywhere">' +
           info(t("پرسش", "Question"), c.query) +
           info(t("پاسخ", "Answer"), c.response) +
+          (c.visual_labels?.length
+            ? "<details><summary>" +
+              (c.visual_review
+                ? t("نیاز به بررسی شباهت تصویری", "Check image similarity")
+                : t("شواهد شباهت تصویری", "Image similarity evidence")) +
+              "</summary>" +
+              info(t("برچسب تصاویر مشابه به ترتیب رتبه", "Ranked labels of similar images"),
+                c.visual_labels.join(" · ")) +
+              "</details>"
+            : "") +
           Object.entries(c.reviews || {})
             .map(([uid, v]) =>
               info(esc(uid) + " · " + esc(v.verdict), v.comment),

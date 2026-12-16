@@ -74,3 +74,21 @@ async def test_team_updates_visible_to_running_bot(dashboard, monkeypatch, tmp_p
     assert client.post("/api/experts/42/decision?admin_id=900&approved=true").is_success
     assert manager.is_authorized(42)
     assert client.get("/api/reviews/a?admin_id=900").json()["query"] == "clinical example"
+
+
+def test_image_review_detail_filters_visual_metadata(dashboard):
+    from pathlib import Path
+
+    client, _ = dashboard
+    path = Path(config.EADL_CASES_PATH)
+    cases = json.loads(path.read_text())
+    cases["a"]["meta"] = {
+        "case_type": "IMAGE", "visual_review": True,
+        "visual_shadow": {"labels": ["neutrophil", "private location", "monocyte"],
+                          "source": "private location"}
+    }
+    path.write_text(json.dumps(cases))
+    response = client.get("/api/reviews/a?admin_id=900")
+    assert response.json()["visual_labels"] == ["neutrophil", "monocyte"]
+    assert response.json()["visual_review"] is True
+    assert "private location" not in response.text
