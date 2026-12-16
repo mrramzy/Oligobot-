@@ -8,7 +8,7 @@
 // ==========================================
 
 window.OLIGOBOT_CONFIG = {
-  version: '10.0.0-beta',
+  version: '10.5.0',
   buildDate: '2026-01-15',
   apiBase: '/api/v1',
   features: {

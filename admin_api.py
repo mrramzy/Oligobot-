@@ -13,6 +13,7 @@ import sys
 from typing import Optional, List
 from datetime import datetime
 
+from release import VERSION
 from fastapi import FastAPI, HTTPException, Depends, Query, Request, Header
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, FileResponse, Response
@@ -69,7 +70,7 @@ class AdminAuth(BaseModel):
 app = FastAPI(
     title="OLIGOBOT Admin Dashboard",
     description="Admin API for managing subscriptions, users, and access control",
-    version="1.0.0"
+    version=VERSION
 )
 
 app.add_middleware(

@@ -117,7 +117,7 @@ document.addEventListener('alpine:init', () => {
 
   // Sidebar Footer
   Alpine.data('sidebarFooter', () => ({
-    version: '10.0.0-beta',
+    version: '10.5.0',
     buildDate: '2026-01-15',
 
     links: [

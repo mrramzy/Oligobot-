@@ -5,6 +5,7 @@ Entry point for the WebApp backend API
 
 import os
 from contextlib import asynccontextmanager
+from release import VERSION
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
@@ -24,7 +25,7 @@ from .auth import security
 async def lifespan(app: FastAPI):
     """Application lifespan events"""
     # Startup
-    print(f"[OLIGOBOT] Starting WebApp v10.0.0-beta")
+    print(f"[OLIGOBOT] Starting WebApp v{VERSION}")
     print(f"[OLIGOBOT] Environment: {settings.ENVIRONMENT}")
 
     # Initialize services
@@ -52,7 +53,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title="OLIGOBOT WebApp API",
     description="AI-powered clinical laboratory knowledge engine - WebApp Backend",
-    version="10.0.0-beta",
+    version=VERSION,
     docs_url="/api/docs" if settings.ENVIRONMENT != "production" else None,
     redoc_url="/api/redoc" if settings.ENVIRONMENT != "production" else None,
     openapi_url="/api/openapi.json" if settings.ENVIRONMENT != "production" else None,
@@ -180,7 +181,7 @@ async def root():
     for index_path in candidates:
         if index_path.exists():
             return FileResponse(index_path, media_type="text/html")
-    return {"message": "OLIGOBOT WebApp API", "version": "10.0.0-beta", "docs": "/api/docs"}
+    return {"message": "OLIGOBOT WebApp API", "version": VERSION, "docs": "/api/docs"}
 
 
 @app.get("/api")
@@ -188,7 +189,7 @@ async def api_root():
     """API root endpoint"""
     return {
         "name": "OLIGOBOT WebApp API",
-        "version": "10.0.0-beta",
+        "version": VERSION,
         "description": "AI-powered clinical laboratory knowledge engine",
         "docs": "/api/docs",
         "health": "/api/v1/health"

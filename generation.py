@@ -8,6 +8,7 @@ import base64
 from typing import AsyncGenerator
 
 from PIL import Image
+from completion_guard import checked_completion
 
 from config import (
     MODEL_NAME, OPENAI_API_KEY, GOOGLE_API_KEY, AVAILABLE_MODELS, ROUTER
@@ -142,10 +143,13 @@ async def generate_response(user_id: int, api_payload: list, admin_id: int, mode
                         model=target,
                         messages=messages_payload,
                         temperature=0.7,
-                        max_tokens=2000,
+                        max_tokens=(4096 if attempt else 2000),
                     )
                 )
-                return response.choices[0].message.content
+                answer = checked_completion(response, attempt)
+                if answer is None:
+                    continue
+                return answer
 
             else:  # gemini (free - official Google SDK)
                 target_model_name = AVAILABLE_MODELS["gemini"]["heavy_model"]
@@ -180,7 +184,7 @@ async def generate_response(user_id: int, api_payload: list, admin_id: int, mode
 
         except Exception as e:
             err = str(e)
-            print(f"⚠️ API error {attempt+1} ({active_model}): {err}")
+            print(f"⚠️ API error {attempt+1} ({active_model}): {type(e).__name__}")
 
             if "rate_limit" in err.lower() or "429" in err or "quota" in err.lower():
                 if active_model == "gemini":

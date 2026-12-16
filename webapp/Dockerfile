@@ -4,18 +4,10 @@
 # ==========================================
 # Stage 1: Build Frontend Assets
 # ==========================================
-FROM node:20-alpine AS frontend-builder
+FROM alpine:3.21 AS frontend-builder
 
 WORKDIR /app/webapp
 
-# Copy package files
-COPY webapp/src/package*.json ./
-COPY webapp/public/package*.json ./
-
-# Install dependencies
-RUN npm ci --only=production 2>/dev/null || npm install --only=production
-
-# Copy source files
 COPY webapp/src/ ./src/
 COPY webapp/public/ ./public/
 
@@ -25,7 +17,7 @@ RUN mkdir -p /app/dist && \
     cp -r public/* /app/dist/ && \
     cp -r src/* /app/dist/ && \
     # Create a simple build manifest
-    echo '{"version":"10.0.0-beta","buildTime":"'$(date -u +%Y-%m-%dT%H:%M:%SZ)'"}' > /app/dist/build-manifest.json
+    echo '{"version":"10.5.0","buildTime":"'$(date -u +%Y-%m-%dT%H:%M:%SZ)'"}' > /app/dist/build-manifest.json
 
 
 # ==========================================
@@ -47,8 +39,8 @@ COPY requirements.txt .
 COPY webapp/backend/requirements.txt ./webapp-backend-requirements.txt
 
 RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir -r requirements.txt && \
-    pip install --no-cache-dir -r webapp-backend-requirements.txt
+    pip install --no-cache-dir -r requirements.txt \
+        -r webapp-backend-requirements.txt
 
 
 # ==========================================

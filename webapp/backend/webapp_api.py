@@ -8,6 +8,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import List, Dict, Any, Optional
 
+from release import VERSION
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Body, UploadFile, File, Form, Header
 from fastapi.responses import StreamingResponse, FileResponse
 from pydantic import BaseModel, Field
@@ -202,7 +203,7 @@ def get_payment_service() -> PaymentService:
 async def health_check():
     return {
         "status": "healthy",
-        "version": "10.0.0-beta",
+        "version": VERSION,
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "services": {
             "rag": "ok",
