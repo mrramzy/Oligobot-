@@ -1,5 +1,7 @@
 # OLIGOBOT V10 — Product Roadmap & Technical Strategy
 
+[چک‌لیست اجرایی ۱۵ مرحله‌ای و وضعیت نسخهٔ ۱۰٫۵](docs/OLIGOBOT-CHECKLIST.fa.md)
+
 **Last Updated:** 2026-12-08  
 **Current Version:** V10 Beta  
 **Target:** Production-ready SaaS for Clinical Laboratory Sciences
