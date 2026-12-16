@@ -1,213 +1,1416 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Oligosoft · مدیریت الیگوبات</title>
-<style>
-*{box-sizing:border-box} :root{--bg:#f3f6f7;--card:white;--ink:#152e32;--muted:#61757b;--line:#dfe8e9;--accent:#066e63;--soft:#def4ec;--warn:#a74a17;--warm:#fff0db;--blue:#5775b8;--rail:#112e31}
-:root.dark{color-scheme:dark;--bg:#0e2023;--card:#173236;--ink:#eefafa;--muted:#a7bec1;--line:#29474e;--soft:#214a43;--accent:#7ce3c7;--warn:#ffca88;--warm:#513522;--blue:#89aaf8;--rail:#10282b}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.85 Tahoma,"Noto Sans Arabic",Arial,sans-serif}
-[hidden]{display:none!important}button,select,input,textarea{font:inherit;color:inherit;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);max-width:100%}
-button,select{cursor:pointer}button:hover{border-color:var(--accent);filter:brightness(.97)}button:disabled{opacity:.45;cursor:default}
-.primary{background:#096f63;color:white;border-color:transparent}.row,header,.brand,.toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-header,.between{justify-content:space-between}h1,h2,h3,p{margin:0}h1{font-size:25px}h2{font-size:17px}small,.muted{color:var(--muted);font-size:12px}
-mark,.pill{display:inline-flex;border-radius:8px;padding:3px 10px;font-size:12px;background:var(--soft);color:var(--accent)}
-.warn{background:var(--warm);color:var(--warn)}.panel,dialog{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;min-width:0}
-#entry{display:grid;min-height:100dvh;place-items:center;background:radial-gradient(ellipse at 75% 20%,#22544f,transparent 55%),var(--rail)}
-#login{width:min(405px,94vw);padding:34px;display:grid;gap:18px}label{display:grid;gap:6px;color:var(--muted);font-size:13px}input,textarea,select{color:var(--ink)}
-.logo{display:inline-grid;place-items:center;width:42px;height:42px;background:#a6f2cd;color:#083f37;border-radius:14px;flex-shrink:0}
-svg{width:20px;height:20px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.logo svg{width:31px;height:31px}
-.brand{font:700 21px Arial;letter-spacing:1px;flex-wrap:nowrap}.brand span small{display:block;margin-top:6px;font:11px Arial;letter-spacing:2px}
-#shell{display:grid;grid-template-columns:225px minmax(0,1fr);min-height:100dvh}
-aside{position:sticky;top:0;align-self:start;display:flex;flex-direction:column;height:100dvh;background:var(--rail);color:white;padding:30px 17px;gap:24px}
-aside small,.brand small{color:#92b2af}aside .brand{padding-inline:8px}nav{display:grid;gap:7px;margin-top:18px}
-aside button{border:none;background:transparent;color:#bfd4d2;text-align:start;display:flex;align-items:center;gap:12px;padding:12px 14px;white-space:nowrap}
-aside button.active{background:#26514d;color:#bcffda}aside button:hover{background:#214846}
-.foot{margin-top:auto;border-top:1px solid #315154;padding-top:14px}
-main{padding:30px clamp(16px,3vw,54px);width:100%;max-width:1580px;margin:auto;margin-top:0}
-header{margin-bottom:21px}.grid{display:grid;gap:16px;margin:16px 0;grid-template-columns:repeat(4,minmax(0,1fr))}
-.duo{grid-template-columns:1.4fr 1fr}.metric{padding:18px 20px}.metric b{font:600 30px/1.8 Tahoma,Arial;display:block;margin-top:10px}
-.metric .logo{width:33px;height:33px;border-radius:10px;background:var(--soft);color:var(--accent)}.metric .logo svg{width:18px;height:18px}
-.ring{flex:none;width:128px;height:128px;border-radius:50%;display:grid;place-items:center}
-.ring div{background:var(--card);border-radius:50%;width:98px;height:98px;display:grid;align-content:center;text-align:center;font-size:21px;font-weight:bold}
-.legend{flex:1;min-width:120px;display:grid;gap:7px}.dot{display:inline-block;width:9px;height:9px;border-radius:4px;margin-inline-end:7px}
-.bar{height:7px;border-radius:8px;background:var(--bg);overflow:hidden}.bar i{height:100%;display:block;border-radius:8px;background:var(--accent)}
-.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:start;white-space:nowrap}th,td{text-align:start;padding:13px 10px;border-bottom:1px solid var(--line);font-size:13px}th{font-weight:400;color:var(--muted);background:var(--bg)}tr:last-child td{border:0}
-.cell{display:flex;align-items:center;gap:10px}.avatar{display:grid;place-items:center;background:var(--soft);color:var(--accent);border-radius:50%;width:35px;height:35px;font-weight:bold}
-.link{color:var(--accent);background:none;border:none;padding:4px}.toolbar{margin:14px 0}.toolbar input{flex:1;min-width:150px}
-.empty{padding:32px 10px;text-align:center;color:var(--muted)}.gutter{margin:16px 0}.stack{display:grid;gap:14px}.end{justify-content:end}
-dialog{color:var(--ink);width:min(600px,96vw);max-height:92dvh;overflow:auto;margin:auto}dialog::backdrop{background:#04181994;backdrop-filter:blur(3px)}
-.details{display:grid;grid-template-columns:1fr 1fr;gap:12px;background:var(--bg);border-radius:12px;padding:14px;margin:14px 0;overflow-wrap:anywhere}
-#notice{position:fixed;z-index:9;bottom:24px;inset-inline-end:24px;max-width:85vw;padding:12px 18px;background:#103f3c;color:white;border-radius:10px}
-#notice:empty,#alert:empty{display:none}#alert{padding:10px 14px;border-radius:10px}
-@media(max-width:1070px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.duo{grid-template-columns:1fr}}
-@media(max-width:820px){#shell{display:block}aside{height:auto;position:static;padding:15px;gap:12px;display:grid;grid-template-columns:1fr auto}nav{display:flex;overflow:auto;grid-column:1/-1;grid-row:2;margin:0}aside button{padding:8px 10px}.foot{padding:0;border:none;margin:auto}.foot small{display:none}main{padding:16px}.panel{padding:14px}.grid{gap:9px}.metric b{font-size:24px}.metric .logo{display:none}.metric{padding:12px}header{gap:8px}h1{font-size:20px}.toolbar select{max-width:47%}#actions{gap:5px}button{padding:7px 10px}.ring{width:106px;height:106px}.ring div{width:82px;height:82px}}
-</style>
-<section id="entry"><form class="panel" id="login">
-<div class="brand"><i class="logo"></i><span>OLIGOBOT<small>OLIGOSOFT</small></span></div>
-<h1 id="welcome"></h1><label><span id="idLabel"></span><input id="admin" type="text" inputmode="numeric" pattern="[0-9]+" dir="ltr" required autocomplete="username"></label>
-<label><span id="secretLabel"></span><input id="secret" type="password" required autocomplete="current-password" dir="ltr"></label>
-<button class="primary" id="enter"></button><button type="button" class="lang"></button><small id="err" role="alert"></small>
-</form></section>
-<div id="shell" hidden>
-<aside><div class="brand"><i class="logo"></i><span>OLIGOBOT<small>OLIGOSOFT</small></span></div>
-<nav></nav><div class="foot"><small id="who"></small><button id="logout"></button></div></aside>
-<main><header><div><h1 id="title"></h1><small id="stamp"></small></div><div class="row" id="actions"><button class="lang"></button><button id="theme"></button><button class="primary" id="refresh"></button></div></header>
-<div id="alert" class="warn" role="alert"></div><div id="view"></div></main></div>
-<dialog id="details"></dialog><div id="notice" role="status"></div>
-<script>
-const $=s=>document.querySelector(s), esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const paths={
- logo:'M12 2a10 10 0 1 1 0 20 10 10 0 1 1 0-20M8 9a2 2 0 1 0 4 0 2 2 0 1 0-4 0M12 15a2 2 0 1 0 4 0 2 2 0 1 0-4 0M16 8h.1M7 15h.1',
- home:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
- users:'M3 21v-2a6 6 0 0 1 12 0v2M5 7a4 4 0 1 0 8 0 4 4 0 0 0-8 0M17 4a4 4 0 0 1 0 7M18 14q4 1 4 6',
- review:'M7 3h10v4H7zM7 5H4v16h16V5h-3M8 14l3 3 5-6',
- events:'M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2',
- system:'M3 4h18v6H3zM3 14h18v6H3zM7 7h.2M7 17h.2',
- logout:'M9 3H3v18h6M10 12h11m-5-5 5 5-5 5',
- moon:'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12',
- refresh:'M4 11a8 8 0 0 1 14-5l2 3m0-6v6h-6M20 13a8 8 0 0 1-14 5l-2-3m0 6v-6h6',
- usage:'M2 12h5l3-8 4 16 3-8h5'
-};
-const icon=n=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[n]+'"/></svg>';
-document.querySelectorAll('.logo').forEach(e=>e.innerHTML=icon('logo'));
-let fa=localStorage.lang!=='en',id='',key='',data,tiers,tab='home',page=0,session=0,timer;
-const t=(f,e)=>fa?f:e, num=n=>Number(n).toLocaleString(t('fa-IR','en-US')),date=x=>x&&!isNaN(+new Date(x))?new Date(x).toLocaleString(t('fa-IR','en-GB'),{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Tehran'}):'—';
-const names=()=>({home:t('نمای کلی','Overview'),users:t('کاربران و اشتراک‌ها','Users & plans'),review:t('داوری EADL','EADL reviews'),events:t('تاریخچه تغییرات','Activity'),system:t('وضعیت سامانه','System')});
-function labels(){
- document.documentElement.lang=t('fa','en');document.documentElement.dir=t('rtl','ltr');
- $('#welcome').textContent=t('ورود به پنل مدیریت','Admin sign in');$('#idLabel').textContent=t('شناسه تلگرام مدیر','Admin Telegram ID');$('#secretLabel').textContent=t('رمز مدیریت','Admin secret');
- $('#enter').textContent=t('ورود به داشبورد','Sign in');document.querySelectorAll('.lang').forEach(e=>e.textContent=t('EN','فا'));
- $('#logout').innerHTML=icon('logout')+t('خروج','Sign out');$('#theme').innerHTML=icon('moon');$('#theme').ariaLabel=t('تغییر ظاهر','Toggle theme');
- $('#refresh').innerHTML=icon('refresh')+' '+t('به‌روزرسانی','Refresh');
-}
-document.documentElement.classList.toggle('dark',localStorage.theme==='dark');labels();
-$('#theme').onclick=()=>localStorage.theme=document.documentElement.classList.toggle('dark')?'dark':'light';
-document.querySelectorAll('.lang').forEach(e=>e.onclick=()=>{fa=!fa;localStorage.lang=t('fa','en');labels();if(data)render()});
-async function api(path,body){
- const url=new URL('/api/'+path,location.origin);url.searchParams.set('admin_id',id);
- const res=await fetch(url,{method:body?'POST':'GET',cache:'no-store',headers:{'X-Admin-Secret':key,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
- if(!res.ok)throw Error([401,403].includes(res.status)?t('شناسه یا رمز معتبر نیست','Invalid credentials'):res.status===503?t('پنل پیکربندی نشده است','Admin not configured'):t('خطا در درخواست ','Request failed ')+res.status);
- return res.json();
-}
-function notify(msg){$('#notice').textContent=msg;clearTimeout(timer);timer=setTimeout(()=>$('#notice').textContent='',4200)}
-async function load(){
- const seq=++session;$('#refresh').disabled=$('#enter').disabled=true;
- try{
-  const [d,p]=await Promise.all([api('overview'),api('tiers')]);if(seq!==session)return;
-  data=d;tiers=p;$('#entry').hidden=true;$('#shell').hidden=false;$('#err').textContent='';render();
- }catch(e){if(seq===session){if(!data){key='';$('#err').textContent=e.message}else $('#alert').textContent=e.message}}
- finally{$('#refresh').disabled=$('#enter').disabled=false}
-}
-$('#login').onsubmit=e=>{e.preventDefault();id=$('#admin').value;key=$('#secret').value;$('#secret').value='';load()};
-$('#refresh').onclick=load;$('#logout').onclick=()=>{session++;id=key='';data=tiers=null;tab='home';page=0;$('#details').close();$('#details').replaceChildren();$('#view').replaceChildren();$('#who').textContent='';$('#shell').hidden=true;$('#entry').hidden=false;$('#login').reset()};
-const pill=(s,w=false)=>'<span class="pill '+(w?'warn':'')+'">'+esc(s)+'</span>';
-const metric=(name,value,i)=>'<article class="panel metric"><div class="row between"><span class="muted">'+name+'</span><i class="logo">'+icon(i)+'</i></div><b>'+num(value)+'</b></article>';
-const table=(heads,rows)=>rows.length?'<div class="scroll"><table><thead><tr>'+heads.map(x=>'<th>'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':'<div class="empty">'+t('موردی برای نمایش وجود ندارد','No records to display')+'</div>';
-const heading=(title,dest)=>'<div class="row between"><h2>'+title+'</h2>'+(dest?'<button class="link" data-tab="'+dest+'">'+t('مشاهده همه','View all')+'</button>':'')+'</div>';
-const tier=k=>tiers[k]?.[t('label','label_en')]||k;
-function userTable(users){
- return table([t('کاربر','User'),t('اشتراک','Plan'),t('مصرف امروز','Today'),t('مانده','Left'),t('آخرین فعالیت','Last active'),t('وضعیت','Status'),''],users.map(u=>{
- const name=u.name||u.username||t('بدون نام','Unnamed');
- return ['<div class="cell"><span class="avatar">'+esc(name.slice(0,1))+'</span><div>'+esc(name)+'<br><small dir="ltr">'+u.id+'</small></div></div>',esc(tier(u.tier)),num(u.used),u.remaining===null?'∞':num(u.remaining),date(u.last),pill(u.override?t('ویژه','Override'):u.active?t('فعال','Active'):t('منقضی','Expired'),!u.active),'<button data-user="'+u.id+'">'+t('مدیریت','Manage')+'</button>']
- }))
-}
-const stateLabels=()=>({PENDING:t('در انتظار','Pending'),DISPUTED:t('اختلاف نظر','Disputed'),REVIEWED:t('تکمیل شده','Reviewed'),SUPERSEDED:t('دور قبلی','Superseded')});
-function home(){
- const u=data.users,r=data.review,c=r.counts,n=u.length;
- let total=0,stops=[],legend='';
- const colors=['#10927e','#5a83d4','#f0aa56','#a487c8'];
- Object.keys(tiers).forEach((k,i)=>{
- const count=u.filter(x=>x.tier===k).length,next=total+count*100/(n||1);
- stops.push(colors[i]+' '+total+'% '+next+'%');total=next;
- legend+='<div class="row between"><span><i class="dot" style="background:'+colors[i]+'"></i>'+esc(tier(k))+'</span><b>'+num(count)+'</b></div>'});
- const bars=['PENDING','DISPUTED','REVIEWED'].map(k=>'<div><div class="row between"><span>'+stateLabels()[k]+'</span><b>'+num(c[k]||0)+'</b></div><div class="bar"><i style="width:'+100*(c[k]||0)/(r.cases.length||1)+'%;background:'+(k==='DISPUTED'?'#e6a253':'var(--accent)')+'"></i></div></div>').join('');
- return '<section class="grid">'+metric(t('کل کاربران','Total users'),n,'users')+metric(t('پرسش‌های امروز','Queries today'),u.reduce((s,x)=>s+x.used,0),'usage')+metric(t('اشتراک غیررایگان فعال','Active paid plans'),u.filter(x=>x.tier!=='free'&&x.active).length,'events')+metric(t('در انتظار داوری','Awaiting review'),c.PENDING||0,'review')+'</section>'+
- '<section class="grid duo"><article class="panel">'+heading(t('ترکیب اشتراک‌ها','Plan mix'),'users')+'<div class="row gutter" style="gap:32px"><div class="ring" style="background:'+(n?'conic-gradient('+stops.join(',')+')':'var(--bg)')+'"><div>'+num(n)+'<small>'+t('کاربر','Users')+'</small></div></div><div class="legend">'+legend+'</div></div></article><article class="panel">'+heading(t('صف داوری متخصصان','Review queue'),'review')+'<div class="stack gutter">'+bars+'</div></article></section>'+
- '<article class="panel">'+heading(t('فعالیت اخیر کاربران','Recent users'),'users')+'<div class="gutter">'+userTable(u.slice(0,6))+'</div></article>'
-}
-const options=obj=>Object.entries(obj).map(([k,v])=>'<option value="'+esc(k)+'">'+esc(v)+'</option>').join('');
-const info=(label,v)=>'<div><small>'+label+'</small><div>'+esc(v??'—')+'</div></div>';
-function system(){
- let labels={telegram:t('توکن تلگرام','Telegram token'),faiss:'FAISS',chroma:'ChromaDB',eadl:'EADL index',atlas:t('شرح‌های اطلس خون','Hematology captions'),aliases:t('نام‌گذاری منابع','Source aliases'),psl:t('فایل‌های پرامپت','Prompt files')};
- let routes={intent:t('تشخیص قصد','Intent'),vision:t('بینایی','Vision'),text_gen:t('تولید پاسخ','Generation'),keyword:t('کلیدواژه','Keywords')};
- return '<section class="grid duo"><article class="panel stack">'+heading(t('منابع محلی','Local resources'))+
- Object.entries(data.resources).map(([k,v])=>'<div class="row between"><b>'+labels[k]+'</b>'+pill(k==='psl'?num(v):v?t('موجود','Present'):t('یافت نشد','Missing'),!v)+'</div>').join('')+'<small>'+t('وجود تنظیم یا فایل محلی، اتصال زنده یا فعال بودن جستجو را تأیید نمی‌کند.','File presence does not verify live connectivity or active retrieval.')+'</small></article><article class="panel stack">'+heading(t('مسیر مدل‌ها','Model routing'))+info(t('پروفایل','Profile'),data.profile)+Object.entries(data.routes).map(([k,v])=>info(routes[k]||esc(k),v)).join('')+'</article></section>'
-}
-function listing(){
- const rev=tab==='review',users=tab==='users';
- const filters=rev?stateLabels():users?Object.fromEntries(Object.keys(tiers).map(k=>[k,tier(k)])):Object.fromEntries([...new Set(data.events.map(e=>e.action))].map(k=>[k,k]));
- const r=data.review;
- const quick=users?'<button id="byId">'+t('مدیریت با شناسه','Manage ID')+'</button>':'';
- return (rev?'<section class="grid">'+metric(t('داور و مدیر','Reviewers & admins'),r.experts.length,'users')+metric(t('حداقل رأی','Minimum votes'),r.minimum,'review')+metric(t('درخواست عضویت','Join requests'),r.requests,'users')+metric(t('اختلاف‌ها','Disputes'),r.counts.DISPUTED||0,'events')+'</section><p class="muted gutter">'+t('برای مشاهدهٔ محتوای کیس و ثبت رأی از پنل متخصصان تلگرام استفاده کنید.','View case content and vote in the Telegram expert panel.')+'</p>':'')+
- '<article class="panel"><div class="toolbar"><input id="search" type="search" placeholder="'+(users?t('نام، نام کاربری یا شناسه…','Name, username or ID…'):rev?t('شناسه کیس یا حوزه…','Case ID or domain…'):t('شناسه کاربر یا مدیر…','User or admin ID…'))+'"><select id="filter"><option value="">'+t('همه','All')+'</option>'+options(filters)+'</select>'+
- (users?'<select id="status">'+options({'':t('همه وضعیت‌ها','All statuses'),active:t('فعال','Active'),expired:t('منقضی','Expired'),special:t('ویژه','Override')})+'</select>':'')+quick+'</div><div id="rows"></div></article>'
-}
-function rows(){
- const q=$('#search').value.trim().toLowerCase().replace(/^@/,''),f=$('#filter').value,s=$('#status')?.value;
- let all=tab==='users'?data.users.filter(u=>(!f||u.tier===f)&&(!s||(s==='special'?u.override:s==='active'?u.active:!u.active))&&[u.name,u.username,u.id].join(' ').toLowerCase().includes(q)):
- tab==='review'?data.review.cases.filter(c=>(!f||c.status===f)&&[c.id,c.domain].join(' ').toLowerCase().includes(q)):
- data.events.filter(e=>(!f||e.action===f)&&[e.user_id,e.admin_id].join(' ').includes(q));
- const pages=Math.max(1,Math.ceil(all.length/15));page=Math.min(page,pages-1);let group=all.slice(15*page,15*(page+1));
- let body=tab==='users'?userTable(group):tab==='review'?table([t('کیس','Case'),t('حوزه','Domain'),t('نوع','Type'),t('رأی','Votes'),t('وضعیت','Status'),t('زمان','Date')],group.map(c=>[esc(c.id),esc(c.domain),esc(c.kind),num(c.votes),pill(stateLabels()[c.status]||c.status,c.status==='DISPUTED'),date(c.timestamp*1000)])):
- table([t('تاریخ','Date'),t('کاربر','User'),t('عملیات','Action'),t('طرح / مقدار','Plan / amount'),t('مدیر','Admin'),t('یادداشت','Note')],group.map(e=>[date(e.timestamp),esc(e.user_id),esc(e.action),esc(e.tier||e.amount||'—'),esc(e.admin_id),esc(e.note)]));
- $('#rows').innerHTML=body+'<div class="row between gutter"><small>'+num(all.length)+' '+t('رکورد','records')+'</small><div class="row"><button data-page="-1" '+(!page?'disabled':'')+'>'+t('قبلی','Prev')+'</button>'+num(page+1)+' / '+num(pages)+'<button data-page="1" '+(page+1>=pages?'disabled':'')+'>'+t('بعدی','Next')+'</button></div></div>'
-}
-function render(){
- const labels=names();$('#who').textContent='Admin · '+id;$('#stamp').textContent=t('آخرین دریافت · ','Updated · ')+date(data.time)+t(' به وقت تهران',' Tehran');
- $('#title').textContent=labels[tab];
- $('#alert').textContent=data.warnings.length?t('داده در دسترس نیست · ','Unavailable · ')+data.warnings.join(' / '):'';
- $('nav').innerHTML=Object.entries(labels).map(([k,v])=>'<button class="'+(tab===k?'active':'')+'" data-tab="'+k+'">'+icon(k)+v+'</button>').join('');
- const old=['#search','#filter','#status'].map(s=>$(s)?.value||'');
- $('#view').innerHTML=tab==='home'?home():tab==='system'?system():listing();
- if($('#search')){
-  ['#search','#filter','#status'].forEach((sel,i)=>{if($(sel)){if(old[i])$(sel).value=old[i];$(sel).oninput=()=>{page=0;rows()}}});rows()
- }
-}
-document.addEventListener('click',e=>{
- const b=e.target.closest('button');if(!b)return;
- if(b.dataset.tab){tab=b.dataset.tab;page=0;$('#view').replaceChildren();render();window.scrollTo(0,0)}
- if(b.id==='byId'){
-  const value=prompt(t('شناسه عددی تلگرام','Telegram numeric ID'));
-  if(value&&/^[1-9][0-9]*$/.test(value)&&Number.isSafeInteger(Number(value)))detail(Number(value))
-  else if(value)notify(t('شناسه نامعتبر است','Invalid ID'))
- }
- if(b.dataset.user)detail(Number(b.dataset.user));
- if(b.dataset.page){page+=Number(b.dataset.page);rows()}
-});
-const modal=$('#details');modal.onclose=()=>modal.replaceChildren();
-function detail(uid){
- const u=data.users.find(v=>v.id===uid)||{id:uid,tier:'free',total:0,bonus:0,notes:''},stats=u.statistics||{};
- const actions={set:t('تغییر اشتراک','Set plan'),bonus:t('افزودن سهمیه امروز','Today’s bonus'),test:t('دسترسی آزمایشی','Test access'),free:t('دسترسی رایگان ویژه','Free override'),remove:t('حذف دسترسی ویژه','Remove override'),cancel:t('بازگشت به رایگان','Cancel plan'),notes:t('ذخیره یادداشت','Save notes')};
- modal.innerHTML='<div class="row between"><h2>'+esc(u.name||u.id)+'</h2><button id="close" aria-label="Close">✕</button></div><div class="details">'+
- info(t('شناسه','ID'),u.id)+info(t('نام کاربری','Username'),u.username)+info(t('حرفه','Career'),u.career)+info(t('عضویت','Joined'),date(u.created))+
- info(t('طرح','Plan'),tier(u.tier))+info(t('پایان اشتراک','Expires'),date(u.expires))+info(t('دسترسی ویژه','Override'),u.override)+info(t('پایان دسترسی','Override expires'),date(u.override_until))+
- info(t('مصرف امروز','Used today'),num(u.used||0))+info(t('مانده','Remaining'),u.remaining===null?'∞':u.remaining)+info(t('نمایش منابع','References'),u.references==null?'—':u.references?t('بله','Yes'):t('خیر','No'))+info(t('آخرین فعالیت','Last active'),date(u.last))+
- info(t('کل درخواست‌ها','Total queries'),num(u.total))+info(t('اعتبار افزوده','Bonus'),num(u.bonus))+info(t('تصاویر','Images'),num(stats.total_images||0))+info(t('اسناد','Documents'),num(stats.total_documents||0))+'</div>'+
- '<form class="stack" id="change"><label>'+t('عملیات','Action')+'<select id="operation">'+options(actions)+'</select></label><label id="planWrap">'+t('اشتراک','Plan')+'<select id="plan">'+options(Object.fromEntries(Object.keys(tiers).filter(k=>k!=='free').map(k=>[k,tier(k)])))+'</select></label>'+
- '<label id="amountWrap"><span id="quantity"></span><input id="amount" type="number" min="1" max="3650" value="30" required></label><label><span id="memo"></span><textarea id="note" rows="2" maxlength="2000"></textarea></label><small id="summary"></small><div class="row end"><button class="primary" id="save">'+t('اعمال تغییر','Apply change')+'</button></div></form>';
- $('#close').onclick=()=>modal.close();
- if(u.tier!=='free')$('#plan').value=u.tier;
- const op=$('#operation'),amount=$('#amount'),note=$('#note');
- op.onchange=()=>{
-  const a=op.value;$('#planWrap').hidden=a!=='set';$('#amountWrap').hidden=amount.disabled=['remove','cancel','notes'].includes(a);
-  $('#quantity').textContent=a==='bonus'?t('تعداد پرسش اضافه','Extra queries'):t('مدت به روز','Days');
-  amount.value=a==='bonus'?5:a==='test'?7:30;
-  $('#memo').textContent=a==='notes'?t('یادداشت مدیر','Admin notes'):t('توضیح عملیات','Action note');
-  note.value=a==='notes'?u.notes:'';note.parentElement.hidden=['remove','bonus'].includes(a);
-  $('#summary').textContent=(a==='free'||a==='test')&&u.override?t('این تغییر جایگزین دسترسی ویژه فعلی می‌شود.','This replaces the existing override.'):''
- };op.onchange();
- $('#change').onsubmit=async e=>{
-  e.preventDefault();const a=op.value,n=Number(amount.value),v=note.value,plan=$('#plan').value;
-  const request={set:['subscription/set',{tier:plan,duration_days:n,note:v}],cancel:['subscription/cancel',{reason:v}],bonus:['bonus?user_id='+uid+'&count='+n,{}],remove:['override/remove?user_id='+uid,{}],notes:['user/notes',{notes:v}]}[a]||['override/set',{override_type:a==='test'?'test_mode':'free_access',expires_days:n,note:v}];
-  const desc=[actions[a],uid,a==='set'?tier(plan):'',amount.disabled?'':n].filter(Boolean).join(' · ');
-  if(!confirm(desc+'؟'))return;
-  $('#save').disabled=true;
-  try{await api(request[0],{user_id:uid,...request[1]});modal.close();notify(t('تغییر ثبت شد','Change saved'));await load()}
-  catch(err){if($('#summary'))$('#summary').textContent=err.message}
-  finally{if($('#save'))$('#save').disabled=false}
- };
- modal.showModal()
-}
-</script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Oligosoft · مدیریت الیگوبات</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      --bg: #f3f6f7;
+      --card: white;
+      --ink: #152e32;
+      --muted: #61757b;
+      --line: #dfe8e9;
+      --accent: #066e63;
+      --soft: #def4ec;
+      --warn: #a74a17;
+      --warm: #fff0db;
+      --blue: #5775b8;
+      --rail: #112e31;
+    }
+    :root.dark {
+      color-scheme: dark;
+      --bg: #0e2023;
+      --card: #173236;
+      --ink: #eefafa;
+      --muted: #a7bec1;
+      --line: #29474e;
+      --soft: #214a43;
+      --accent: #7ce3c7;
+      --warn: #ffca88;
+      --warm: #513522;
+      --blue: #89aaf8;
+      --rail: #10282b;
+    }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font:
+        14px/1.85 Tahoma,
+        "Noto Sans Arabic",
+        Arial,
+        sans-serif;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    button,
+    select,
+    input,
+    textarea {
+      font: inherit;
+      color: inherit;
+      padding: 8px 14px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--card);
+      max-width: 100%;
+    }
+    button,
+    select {
+      cursor: pointer;
+    }
+    button:hover {
+      border-color: var(--accent);
+      filter: brightness(0.97);
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    .primary {
+      background: #096f63;
+      color: white;
+      border-color: transparent;
+    }
+    .row,
+    header,
+    .brand,
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header,
+    .between {
+      justify-content: space-between;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: 25px;
+    }
+    h2 {
+      font-size: 17px;
+    }
+    small,
+    .muted {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    mark,
+    .pill {
+      display: inline-flex;
+      border-radius: 8px;
+      padding: 3px 10px;
+      font-size: 12px;
+      background: var(--soft);
+      color: var(--accent);
+    }
+    .warn {
+      background: var(--warm);
+      color: var(--warn);
+    }
+    .panel,
+    dialog {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 22px;
+      min-width: 0;
+    }
+    #entry {
+      display: grid;
+      min-height: 100dvh;
+      place-items: center;
+      background:
+        radial-gradient(ellipse at 75% 20%, #22544f, transparent 55%),
+        var(--rail);
+    }
+    #login {
+      width: min(405px, 94vw);
+      padding: 34px;
+      display: grid;
+      gap: 18px;
+    }
+    label {
+      display: grid;
+      gap: 6px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    input,
+    textarea,
+    select {
+      color: var(--ink);
+    }
+    .logo {
+      display: inline-grid;
+      place-items: center;
+      width: 42px;
+      height: 42px;
+      background: #a6f2cd;
+      color: #083f37;
+      border-radius: 14px;
+      flex-shrink: 0;
+    }
+    svg {
+      width: 20px;
+      height: 20px;
+      vertical-align: middle;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .logo svg {
+      width: 31px;
+      height: 31px;
+    }
+    .brand {
+      font: 700 21px Arial;
+      letter-spacing: 1px;
+      flex-wrap: nowrap;
+    }
+    .brand span small {
+      display: block;
+      margin-top: 6px;
+      font: 11px Arial;
+      letter-spacing: 2px;
+    }
+    #shell {
+      display: grid;
+      grid-template-columns: 225px minmax(0, 1fr);
+      min-height: 100dvh;
+    }
+    aside {
+      position: sticky;
+      top: 0;
+      align-self: start;
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      background: var(--rail);
+      color: white;
+      padding: 30px 17px;
+      gap: 24px;
+    }
+    aside small,
+    .brand small {
+      color: #92b2af;
+    }
+    aside .brand {
+      padding-inline: 8px;
+    }
+    nav {
+      display: grid;
+      gap: 7px;
+      margin-top: 18px;
+    }
+    aside button {
+      border: none;
+      background: transparent;
+      color: #bfd4d2;
+      text-align: start;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      white-space: nowrap;
+    }
+    aside button.active {
+      background: #26514d;
+      color: #bcffda;
+    }
+    aside button:hover {
+      background: #214846;
+    }
+    .foot {
+      margin-top: auto;
+      border-top: 1px solid #315154;
+      padding-top: 14px;
+    }
+    main {
+      padding: 30px clamp(16px, 3vw, 54px);
+      width: 100%;
+      max-width: 1580px;
+      margin: auto;
+      margin-top: 0;
+    }
+    header {
+      margin-bottom: 21px;
+    }
+    .grid {
+      display: grid;
+      gap: 16px;
+      margin: 16px 0;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .duo {
+      grid-template-columns: 1.4fr 1fr;
+    }
+    .metric {
+      padding: 18px 20px;
+    }
+    .metric b {
+      font:
+        600 30px/1.8 Tahoma,
+        Arial;
+      display: block;
+      margin-top: 10px;
+    }
+    .metric .logo {
+      width: 33px;
+      height: 33px;
+      border-radius: 10px;
+      background: var(--soft);
+      color: var(--accent);
+    }
+    .metric .logo svg {
+      width: 18px;
+      height: 18px;
+    }
+    .ring {
+      flex: none;
+      width: 128px;
+      height: 128px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+    }
+    .ring div {
+      background: var(--card);
+      border-radius: 50%;
+      width: 98px;
+      height: 98px;
+      display: grid;
+      align-content: center;
+      text-align: center;
+      font-size: 21px;
+      font-weight: bold;
+    }
+    .legend {
+      flex: 1;
+      min-width: 120px;
+      display: grid;
+      gap: 7px;
+    }
+    .dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 4px;
+      margin-inline-end: 7px;
+    }
+    .bar {
+      height: 7px;
+      border-radius: 8px;
+      background: var(--bg);
+      overflow: hidden;
+    }
+    .bar i {
+      height: 100%;
+      display: block;
+      border-radius: 8px;
+      background: var(--accent);
+    }
+    .scroll {
+      overflow: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: start;
+      white-space: nowrap;
+    }
+    th,
+    td {
+      text-align: start;
+      padding: 13px 10px;
+      border-bottom: 1px solid var(--line);
+      font-size: 13px;
+    }
+    th {
+      font-weight: 400;
+      color: var(--muted);
+      background: var(--bg);
+    }
+    tr:last-child td {
+      border: 0;
+    }
+    .cell {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .avatar {
+      display: grid;
+      place-items: center;
+      background: var(--soft);
+      color: var(--accent);
+      border-radius: 50%;
+      width: 35px;
+      height: 35px;
+      font-weight: bold;
+    }
+    .link {
+      color: var(--accent);
+      background: none;
+      border: none;
+      padding: 4px;
+    }
+    .toolbar {
+      margin: 14px 0;
+    }
+    .toolbar input {
+      flex: 1;
+      min-width: 150px;
+    }
+    .empty {
+      padding: 32px 10px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .gutter {
+      margin: 16px 0;
+    }
+    .stack {
+      display: grid;
+      gap: 14px;
+    }
+    .end {
+      justify-content: end;
+    }
+    dialog {
+      color: var(--ink);
+      width: min(600px, 96vw);
+      max-height: 92dvh;
+      overflow: auto;
+      margin: auto;
+    }
+    dialog::backdrop {
+      background: #04181994;
+      backdrop-filter: blur(3px);
+    }
+    .details {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      background: var(--bg);
+      border-radius: 12px;
+      padding: 14px;
+      margin: 14px 0;
+      overflow-wrap: anywhere;
+    }
+    #notice {
+      position: fixed;
+      z-index: 9;
+      bottom: 24px;
+      inset-inline-end: 24px;
+      max-width: 85vw;
+      padding: 12px 18px;
+      background: #103f3c;
+      color: white;
+      border-radius: 10px;
+    }
+    #notice:empty,
+    #alert:empty {
+      display: none;
+    }
+    #alert {
+      padding: 10px 14px;
+      border-radius: 10px;
+    }
+    @media (max-width: 1070px) {
+      .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .duo {
+        grid-template-columns: 1fr;
+      }
+    }
+    @media (max-width: 820px) {
+      #shell {
+        display: block;
+      }
+      aside {
+        height: auto;
+        position: static;
+        padding: 15px;
+        gap: 12px;
+        display: grid;
+        grid-template-columns: 1fr auto;
+      }
+      nav {
+        display: flex;
+        overflow: auto;
+        grid-column: 1/-1;
+        grid-row: 2;
+        margin: 0;
+      }
+      aside button {
+        padding: 8px 10px;
+      }
+      .foot {
+        padding: 0;
+        border: none;
+        margin: auto;
+      }
+      .foot small {
+        display: none;
+      }
+      main {
+        padding: 16px;
+      }
+      .panel {
+        padding: 14px;
+      }
+      .grid {
+        gap: 9px;
+      }
+      .metric b {
+        font-size: 24px;
+      }
+      .metric .logo {
+        display: none;
+      }
+      .metric {
+        padding: 12px;
+      }
+      header {
+        gap: 8px;
+      }
+      h1 {
+        font-size: 20px;
+      }
+      .toolbar select {
+        max-width: 47%;
+      }
+      #actions {
+        gap: 5px;
+      }
+      button {
+        padding: 7px 10px;
+      }
+      .ring {
+        width: 106px;
+        height: 106px;
+      }
+      .ring div {
+        width: 82px;
+        height: 82px;
+      }
+    }
+  </style>
+  <section id="entry">
+    <form class="panel" id="login">
+      <div class="brand">
+        <i class="logo"></i><span>OLIGOBOT<small>OLIGOSOFT</small></span>
+      </div>
+      <h1 id="welcome"></h1>
+      <label
+        ><span id="idLabel"></span
+        ><input
+          id="admin"
+          type="text"
+          inputmode="numeric"
+          pattern="[0-9]+"
+          dir="ltr"
+          required
+          autocomplete="username"
+      /></label>
+      <label
+        ><span id="secretLabel"></span
+        ><input
+          id="secret"
+          type="password"
+          required
+          autocomplete="current-password"
+          dir="ltr"
+      /></label>
+      <button class="primary" id="enter"></button
+      ><button type="button" class="lang"></button
+      ><small id="err" role="alert"></small>
+    </form>
+  </section>
+  <div id="shell" hidden>
+    <aside>
+      <div class="brand">
+        <i class="logo"></i><span>OLIGOBOT<small>OLIGOSOFT</small></span>
+      </div>
+      <nav></nav>
+      <div class="foot">
+        <small id="who"></small><button id="logout"></button>
+      </div>
+    </aside>
+    <main>
+      <header>
+        <div>
+          <h1 id="title"></h1>
+          <small id="stamp"></small>
+        </div>
+        <div class="row" id="actions">
+          <button class="lang"></button><button id="theme"></button
+          ><button class="primary" id="refresh"></button>
+        </div>
+      </header>
+      <div id="alert" class="warn" role="alert"></div>
+      <div id="view"></div>
+    </main>
+  </div>
+  <dialog id="details"></dialog>
+  <div id="notice" role="status"></div>
+  <script>
+    const $ = (s) => document.querySelector(s),
+      esc = (x) =>
+        String(x ?? "").replace(
+          /[&<>"']/g,
+          (c) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#39;",
+            })[c],
+        );
+    const paths = {
+      logo: "M12 2a10 10 0 1 1 0 20 10 10 0 1 1 0-20M8 9a2 2 0 1 0 4 0 2 2 0 1 0-4 0M12 15a2 2 0 1 0 4 0 2 2 0 1 0-4 0M16 8h.1M7 15h.1",
+      home: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+      users:
+        "M3 21v-2a6 6 0 0 1 12 0v2M5 7a4 4 0 1 0 8 0 4 4 0 0 0-8 0M17 4a4 4 0 0 1 0 7M18 14q4 1 4 6",
+      review: "M7 3h10v4H7zM7 5H4v16h16V5h-3M8 14l3 3 5-6",
+      events: "M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l4 2",
+      system: "M3 4h18v6H3zM3 14h18v6H3zM7 7h.2M7 17h.2",
+      logout: "M9 3H3v18h6M10 12h11m-5-5 5 5-5 5",
+      moon: "M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12",
+      refresh:
+        "M4 11a8 8 0 0 1 14-5l2 3m0-6v6h-6M20 13a8 8 0 0 1-14 5l-2-3m0 6v-6h6",
+      usage: "M2 12h5l3-8 4 16 3-8h5",
+    };
+    const icon = (n) =>
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' +
+      paths[n] +
+      '"/></svg>';
+    document
+      .querySelectorAll(".logo")
+      .forEach((e) => (e.innerHTML = icon("logo")));
+    let fa = localStorage.lang !== "en",
+      id = "",
+      key = "",
+      data,
+      tiers,
+      tab = "home",
+      page = 0,
+      session = 0,
+      timer;
+    const t = (f, e) => (fa ? f : e),
+      num = (n) => Number(n).toLocaleString(t("fa-IR", "en-US")),
+      date = (x) =>
+        x && !isNaN(+new Date(x))
+          ? new Date(x).toLocaleString(t("fa-IR", "en-GB"), {
+              dateStyle: "short",
+              timeStyle: "short",
+              timeZone: "Asia/Tehran",
+            })
+          : "—";
+    const names = () => ({
+      home: t("نمای کلی", "Overview"),
+      users: t("کاربران و اشتراک‌ها", "Users & plans"),
+      review: t("داوری EADL", "EADL reviews"),
+      events: t("تاریخچه تغییرات", "Activity"),
+      system: t("وضعیت سامانه", "System"),
+    });
+    function labels() {
+      document.documentElement.lang = t("fa", "en");
+      document.documentElement.dir = t("rtl", "ltr");
+      $("#welcome").textContent = t("ورود به پنل مدیریت", "Admin sign in");
+      $("#idLabel").textContent = t("شناسه تلگرام مدیر", "Admin Telegram ID");
+      $("#secretLabel").textContent = t("رمز مدیریت", "Admin secret");
+      $("#enter").textContent = t("ورود به داشبورد", "Sign in");
+      document
+        .querySelectorAll(".lang")
+        .forEach((e) => (e.textContent = t("EN", "فا")));
+      $("#logout").innerHTML = icon("logout") + t("خروج", "Sign out");
+      $("#theme").innerHTML = icon("moon");
+      $("#theme").ariaLabel = t("تغییر ظاهر", "Toggle theme");
+      $("#refresh").innerHTML =
+        icon("refresh") + " " + t("به‌روزرسانی", "Refresh");
+    }
+    document.documentElement.classList.toggle(
+      "dark",
+      localStorage.theme === "dark",
+    );
+    labels();
+    $("#theme").onclick = () =>
+      (localStorage.theme = document.documentElement.classList.toggle("dark")
+        ? "dark"
+        : "light");
+    document.querySelectorAll(".lang").forEach(
+      (e) =>
+        (e.onclick = () => {
+          fa = !fa;
+          localStorage.lang = t("fa", "en");
+          labels();
+          if (data) render();
+        }),
+    );
+    async function api(path, body) {
+      const url = new URL("/api/" + path, location.origin);
+      url.searchParams.set("admin_id", id);
+      const res = await fetch(url, {
+        method: body ? "POST" : "GET",
+        cache: "no-store",
+        headers: { "X-Admin-Secret": key, "Content-Type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      if (!res.ok)
+        throw Error(
+          [401, 403].includes(res.status)
+            ? t("شناسه یا رمز معتبر نیست", "Invalid credentials")
+            : res.status === 503
+              ? t("پنل پیکربندی نشده است", "Admin not configured")
+              : t("خطا در درخواست ", "Request failed ") + res.status,
+        );
+      return res.json();
+    }
+    function notify(msg) {
+      $("#notice").textContent = msg;
+      clearTimeout(timer);
+      timer = setTimeout(() => ($("#notice").textContent = ""), 4200);
+    }
+    async function load() {
+      const seq = ++session;
+      $("#refresh").disabled = $("#enter").disabled = true;
+      try {
+        const [d, p] = await Promise.all([api("overview"), api("tiers")]);
+        if (seq !== session) return;
+        data = d;
+        tiers = p;
+        $("#entry").hidden = true;
+        $("#shell").hidden = false;
+        $("#err").textContent = "";
+        render();
+      } catch (e) {
+        if (seq === session) {
+          if (!data) {
+            key = "";
+            $("#err").textContent = e.message;
+          } else $("#alert").textContent = e.message;
+        }
+      } finally {
+        $("#refresh").disabled = $("#enter").disabled = false;
+      }
+    }
+    $("#login").onsubmit = (e) => {
+      e.preventDefault();
+      id = $("#admin").value;
+      key = $("#secret").value;
+      $("#secret").value = "";
+      load();
+    };
+    $("#refresh").onclick = load;
+    $("#logout").onclick = () => {
+      session++;
+      id = key = "";
+      data = tiers = null;
+      tab = "home";
+      page = 0;
+      $("#details").close();
+      $("#details").replaceChildren();
+      $("#view").replaceChildren();
+      $("#who").textContent = "";
+      $("#shell").hidden = true;
+      $("#entry").hidden = false;
+      $("#login").reset();
+    };
+    const pill = (s, w = false) =>
+      '<span class="pill ' + (w ? "warn" : "") + '">' + esc(s) + "</span>";
+    const metric = (name, value, i) =>
+      '<article class="panel metric"><div class="row between"><span class="muted">' +
+      name +
+      '</span><i class="logo">' +
+      icon(i) +
+      "</i></div><b>" +
+      num(value) +
+      "</b></article>";
+    const table = (heads, rows) =>
+      rows.length
+        ? '<div class="scroll"><table><thead><tr>' +
+          heads.map((x) => "<th>" + x + "</th>").join("") +
+          "</tr></thead><tbody>" +
+          rows
+            .map(
+              (r) =>
+                "<tr>" + r.map((v) => "<td>" + v + "</td>").join("") + "</tr>",
+            )
+            .join("") +
+          "</tbody></table></div>"
+        : '<div class="empty">' +
+          t("موردی برای نمایش وجود ندارد", "No records to display") +
+          "</div>";
+    const heading = (title, dest) =>
+      '<div class="row between"><h2>' +
+      title +
+      "</h2>" +
+      (dest
+        ? '<button class="link" data-tab="' +
+          dest +
+          '">' +
+          t("مشاهده همه", "View all") +
+          "</button>"
+        : "") +
+      "</div>";
+    const tier = (k) => tiers[k]?.[t("label", "label_en")] || k;
+    function userTable(users) {
+      return table(
+        [
+          t("کاربر", "User"),
+          t("اشتراک", "Plan"),
+          t("مصرف امروز", "Today"),
+          t("مانده", "Left"),
+          t("آخرین فعالیت", "Last active"),
+          t("وضعیت", "Status"),
+          "",
+        ],
+        users.map((u) => {
+          const name = u.name || u.username || t("بدون نام", "Unnamed");
+          return [
+            '<div class="cell"><span class="avatar">' +
+              esc(name.slice(0, 1)) +
+              "</span><div>" +
+              esc(name) +
+              '<br><small dir="ltr">' +
+              u.id +
+              "</small></div></div>",
+            esc(tier(u.tier)),
+            num(u.used),
+            u.remaining === null ? "∞" : num(u.remaining),
+            date(u.last),
+            pill(
+              u.override
+                ? t("ویژه", "Override")
+                : u.active
+                  ? t("فعال", "Active")
+                  : t("منقضی", "Expired"),
+              !u.active,
+            ),
+            '<button data-user="' +
+              u.id +
+              '">' +
+              t("مدیریت", "Manage") +
+              "</button>",
+          ];
+        }),
+      );
+    }
+    const stateLabels = () => ({
+      PENDING: t("در انتظار", "Pending"),
+      DISPUTED: t("اختلاف نظر", "Disputed"),
+      REVIEWED: t("تکمیل شده", "Reviewed"),
+      SUPERSEDED: t("دور قبلی", "Superseded"),
+    });
+    function home() {
+      const u = data.users,
+        r = data.review,
+        c = r.counts,
+        n = u.length;
+      let total = 0,
+        stops = [],
+        legend = "";
+      const colors = ["#10927e", "#5a83d4", "#f0aa56", "#a487c8"];
+      Object.keys(tiers).forEach((k, i) => {
+        const count = u.filter((x) => x.tier === k).length,
+          next = total + (count * 100) / (n || 1);
+        stops.push(colors[i] + " " + total + "% " + next + "%");
+        total = next;
+        legend +=
+          '<div class="row between"><span><i class="dot" style="background:' +
+          colors[i] +
+          '"></i>' +
+          esc(tier(k)) +
+          "</span><b>" +
+          num(count) +
+          "</b></div>";
+      });
+      const bars = ["PENDING", "DISPUTED", "REVIEWED"]
+        .map(
+          (k) =>
+            '<div><div class="row between"><span>' +
+            stateLabels()[k] +
+            "</span><b>" +
+            num(c[k] || 0) +
+            '</b></div><div class="bar"><i style="width:' +
+            (100 * (c[k] || 0)) / (r.cases.length || 1) +
+            "%;background:" +
+            (k === "DISPUTED" ? "#e6a253" : "var(--accent)") +
+            '"></i></div></div>',
+        )
+        .join("");
+      return (
+        '<section class="grid">' +
+        metric(t("کل کاربران", "Total users"), n, "users") +
+        metric(
+          t("پرسش‌های امروز", "Queries today"),
+          u.reduce((s, x) => s + x.used, 0),
+          "usage",
+        ) +
+        metric(
+          t("اشتراک غیررایگان فعال", "Active paid plans"),
+          u.filter((x) => x.tier !== "free" && x.active).length,
+          "events",
+        ) +
+        metric(
+          t("در انتظار داوری", "Awaiting review"),
+          c.PENDING || 0,
+          "review",
+        ) +
+        "</section>" +
+        '<section class="grid duo"><article class="panel">' +
+        heading(t("ترکیب اشتراک‌ها", "Plan mix"), "users") +
+        '<div class="row gutter" style="gap:32px"><div class="ring" style="background:' +
+        (n ? "conic-gradient(" + stops.join(",") + ")" : "var(--bg)") +
+        '"><div>' +
+        num(n) +
+        "<small>" +
+        t("کاربر", "Users") +
+        '</small></div></div><div class="legend">' +
+        legend +
+        '</div></div></article><article class="panel">' +
+        heading(t("صف داوری متخصصان", "Review queue"), "review") +
+        '<div class="stack gutter">' +
+        bars +
+        "</div></article></section>" +
+        '<article class="panel">' +
+        heading(t("فعالیت اخیر کاربران", "Recent users"), "users") +
+        '<div class="gutter">' +
+        userTable(u.slice(0, 6)) +
+        "</div></article>"
+      );
+    }
+    const options = (obj) =>
+      Object.entries(obj)
+        .map(
+          ([k, v]) => '<option value="' + esc(k) + '">' + esc(v) + "</option>",
+        )
+        .join("");
+    const info = (label, v) =>
+      "<div><small>" + label + "</small><div>" + esc(v ?? "—") + "</div></div>";
+    function system() {
+      let labels = {
+        telegram: t("توکن تلگرام", "Telegram token"),
+        faiss: "FAISS",
+        chroma: "ChromaDB",
+        eadl: "EADL index",
+        atlas: t("شرح‌های اطلس خون", "Hematology captions"),
+        aliases: t("نام‌گذاری منابع", "Source aliases"),
+        psl: t("فایل‌های پرامپت", "Prompt files"),
+      };
+      let routes = {
+        intent: t("تشخیص قصد", "Intent"),
+        vision: t("بینایی", "Vision"),
+        text_gen: t("تولید پاسخ", "Generation"),
+        keyword: t("کلیدواژه", "Keywords"),
+      };
+      return (
+        '<section class="grid duo"><article class="panel stack">' +
+        heading(t("منابع محلی", "Local resources")) +
+        Object.entries(data.resources)
+          .map(
+            ([k, v]) =>
+              '<div class="row between"><b>' +
+              labels[k] +
+              "</b>" +
+              pill(
+                k === "psl"
+                  ? num(v)
+                  : v
+                    ? t("موجود", "Present")
+                    : t("یافت نشد", "Missing"),
+                !v,
+              ) +
+              "</div>",
+          )
+          .join("") +
+        "<small>" +
+        t(
+          "وجود تنظیم یا فایل محلی، اتصال زنده یا فعال بودن جستجو را تأیید نمی‌کند.",
+          "File presence does not verify live connectivity or active retrieval.",
+        ) +
+        '</small></article><article class="panel stack">' +
+        heading(t("مسیر مدل‌ها", "Model routing")) +
+        info(t("پروفایل", "Profile"), data.profile) +
+        Object.entries(data.routes)
+          .map(([k, v]) => info(routes[k] || esc(k), v))
+          .join("") +
+        "</article></section>"
+      );
+    }
+    function listing() {
+      const rev = tab === "review",
+        users = tab === "users";
+      const filters = rev
+        ? stateLabels()
+        : users
+          ? Object.fromEntries(Object.keys(tiers).map((k) => [k, tier(k)]))
+          : Object.fromEntries(
+              [...new Set(data.events.map((e) => e.action))].map((k) => [k, k]),
+            );
+      const r = data.review;
+      const team =
+        '<article class="panel gutter">' +
+        heading(t("داوران و مدیران", "Reviewers and admins")) +
+        '<div class="row gutter">' +
+        r.experts
+          .map(
+            (x) => '<button data-user="' + esc(x) + '">' + esc(x) + "</button>",
+          )
+          .join("") +
+        "</div>" +
+        r.applicants
+          .map(
+            (a) =>
+              '<div class="row between"><span>' +
+              esc(a.id) +
+              " · " +
+              esc(a.info) +
+              '</span><div class="row"><button class="primary" data-applicant="' +
+              esc(a.id) +
+              '" data-approve="true">' +
+              t("تأیید عضویت", "Approve") +
+              '</button><button data-applicant="' +
+              esc(a.id) +
+              '" data-approve="false">' +
+              t("رد", "Reject") +
+              "</button></div></div>",
+          )
+          .join("") +
+        "</article>";
+      const quick = users
+        ? '<button id="byId">' + t("مدیریت با شناسه", "Manage ID") + "</button>"
+        : "";
+      return (
+        (rev
+          ? '<section class="grid">' +
+            metric(
+              t("داور و مدیر", "Reviewers & admins"),
+              r.experts.length,
+              "users",
+            ) +
+            metric(t("حداقل رأی", "Minimum votes"), r.minimum, "review") +
+            metric(t("درخواست عضویت", "Join requests"), r.requests, "users") +
+            metric(
+              t("اختلاف‌ها", "Disputes"),
+              r.counts.DISPUTED || 0,
+              "events",
+            ) +
+            "</section>" +
+            team +
+            '<p class="muted gutter">' +
+            t(
+              "برای مشاهدهٔ جزئیات روی شناسهٔ کیس بزنید. ثبت رأی از پنل متخصصان تلگرام انجام می‌شود.",
+              "Select a case ID to view details. Vote from the expert panel in Telegram.",
+            ) +
+            "</p>"
+          : "") +
+        '<article class="panel"><div class="toolbar"><input id="search" type="search" placeholder="' +
+        (users
+          ? t("نام، نام کاربری یا شناسه…", "Name, username or ID…")
+          : rev
+            ? t("شناسه کیس یا حوزه…", "Case ID or domain…")
+            : t("شناسه کاربر یا مدیر…", "User or admin ID…")) +
+        '"><select id="filter"><option value="">' +
+        t("همه", "All") +
+        "</option>" +
+        options(filters) +
+        "</select>" +
+        (users
+          ? '<select id="status">' +
+            options({
+              "": t("همه وضعیت‌ها", "All statuses"),
+              active: t("فعال", "Active"),
+              expired: t("منقضی", "Expired"),
+              special: t("ویژه", "Override"),
+            }) +
+            "</select>"
+          : "") +
+        quick +
+        '</div><div id="rows"></div></article>'
+      );
+    }
+    function rows() {
+      const q = $("#search").value.trim().toLowerCase().replace(/^@/, ""),
+        f = $("#filter").value,
+        s = $("#status")?.value;
+      let all =
+        tab === "users"
+          ? data.users.filter(
+              (u) =>
+                (!f || u.tier === f) &&
+                (!s ||
+                  (s === "special"
+                    ? u.override
+                    : s === "active"
+                      ? u.active
+                      : !u.active)) &&
+                [u.name, u.username, u.id].join(" ").toLowerCase().includes(q),
+            )
+          : tab === "review"
+            ? data.review.cases.filter(
+                (c) =>
+                  (!f || c.status === f) &&
+                  [c.id, c.domain].join(" ").toLowerCase().includes(q),
+              )
+            : data.events.filter(
+                (e) =>
+                  (!f || e.action === f) &&
+                  [e.user_id, e.admin_id].join(" ").includes(q),
+              );
+      const pages = Math.max(1, Math.ceil(all.length / 15));
+      page = Math.min(page, pages - 1);
+      let group = all.slice(15 * page, 15 * (page + 1));
+      let body =
+        tab === "users"
+          ? userTable(group)
+          : tab === "review"
+            ? table(
+                [
+                  t("کیس", "Case"),
+                  t("حوزه", "Domain"),
+                  t("نوع", "Type"),
+                  t("رأی", "Votes"),
+                  t("وضعیت", "Status"),
+                  t("زمان", "Date"),
+                ],
+                group.map((c) => [
+                  '<button class="link" data-case="' +
+                    esc(c.id) +
+                    '">' +
+                    esc(c.id) +
+                    "</button>",
+                  esc(c.domain),
+                  esc(c.kind),
+                  num(c.votes),
+                  pill(
+                    stateLabels()[c.status] || c.status,
+                    c.status === "DISPUTED",
+                  ),
+                  date(c.timestamp * 1000),
+                ]),
+              )
+            : table(
+                [
+                  t("تاریخ", "Date"),
+                  t("کاربر", "User"),
+                  t("عملیات", "Action"),
+                  t("طرح / مقدار", "Plan / amount"),
+                  t("مدیر", "Admin"),
+                  t("یادداشت", "Note"),
+                ],
+                group.map((e) => [
+                  date(e.timestamp),
+                  esc(e.user_id),
+                  esc(e.action),
+                  esc(e.tier || e.amount || "—"),
+                  esc(e.admin_id),
+                  esc(e.note),
+                ]),
+              );
+      $("#rows").innerHTML =
+        body +
+        '<div class="row between gutter"><small>' +
+        num(all.length) +
+        " " +
+        t("رکورد", "records") +
+        '</small><div class="row"><button data-page="-1" ' +
+        (!page ? "disabled" : "") +
+        ">" +
+        t("قبلی", "Prev") +
+        "</button>" +
+        num(page + 1) +
+        " / " +
+        num(pages) +
+        '<button data-page="1" ' +
+        (page + 1 >= pages ? "disabled" : "") +
+        ">" +
+        t("بعدی", "Next") +
+        "</button></div></div>";
+    }
+    function render() {
+      const labels = names();
+      $("#who").textContent = "Admin · " + id;
+      $("#stamp").textContent =
+        t("آخرین دریافت · ", "Updated · ") +
+        date(data.time) +
+        t(" به وقت تهران", " Tehran");
+      $("#title").textContent = labels[tab];
+      $("#alert").textContent = data.warnings.length
+        ? t("داده در دسترس نیست · ", "Unavailable · ") +
+          data.warnings.join(" / ")
+        : "";
+      $("nav").innerHTML = Object.entries(labels)
+        .map(
+          ([k, v]) =>
+            '<button class="' +
+            (tab === k ? "active" : "") +
+            '" data-tab="' +
+            k +
+            '">' +
+            icon(k) +
+            v +
+            "</button>",
+        )
+        .join("");
+      const old = ["#search", "#filter", "#status"].map(
+        (s) => $(s)?.value || "",
+      );
+      $("#view").innerHTML =
+        tab === "home" ? home() : tab === "system" ? system() : listing();
+      if ($("#search")) {
+        ["#search", "#filter", "#status"].forEach((sel, i) => {
+          if ($(sel)) {
+            if (old[i]) $(sel).value = old[i];
+            $(sel).oninput = () => {
+              page = 0;
+              rows();
+            };
+          }
+        });
+        rows();
+      }
+    }
+    document.addEventListener("click", (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      if (b.dataset.tab) {
+        tab = b.dataset.tab;
+        page = 0;
+        $("#view").replaceChildren();
+        render();
+        window.scrollTo(0, 0);
+      }
+      if (b.dataset.case) reviewDetail(b.dataset.case);
+      if (b.dataset.applicant)
+        changeReview(
+          "experts/" +
+            b.dataset.applicant +
+            "/decision?approved=" +
+            b.dataset.approve,
+          b.textContent + " · " + b.dataset.applicant,
+        );
+      if (b.id === "byId") {
+        const value = prompt(t("شناسه عددی تلگرام", "Telegram numeric ID"));
+        if (
+          value &&
+          /^[1-9][0-9]*$/.test(value) &&
+          Number.isSafeInteger(Number(value))
+        )
+          detail(Number(value));
+        else if (value) notify(t("شناسه نامعتبر است", "Invalid ID"));
+      }
+      if (b.dataset.user) detail(Number(b.dataset.user));
+      if (b.dataset.page) {
+        page += Number(b.dataset.page);
+        rows();
+      }
+    });
+    const modal = $("#details");
+    modal.onclose = () => modal.replaceChildren();
+    async function changeReview(path, label) {
+      if (!confirm(label + "؟")) return;
+      try {
+        await api(path, {});
+        modal.close();
+        notify(t("ثبت شد", "Saved"));
+        await load();
+      } catch (err) {
+        if (modal.open) modal.close();
+        notify(err.message);
+      }
+    }
+    async function reviewDetail(cid) {
+      const seq = session;
+      try {
+        const url = "reviews/" + encodeURIComponent(cid),
+          c = await api(url);
+        if (seq !== session || !data || tab !== "review") return;
+        modal.innerHTML =
+          '<div class="row between"><h2>' +
+          esc(cid) +
+          '</h2><button id="close">✕</button></div><div class="stack gutter" style="white-space:pre-wrap;overflow-wrap:anywhere">' +
+          info(t("پرسش", "Question"), c.query) +
+          info(t("پاسخ", "Answer"), c.response) +
+          Object.entries(c.reviews || {})
+            .map(([uid, v]) =>
+              info(esc(uid) + " · " + esc(v.verdict), v.comment),
+            )
+            .join("") +
+          "</div>" +
+          (c.status === "DISPUTED"
+            ? '<button class="primary" id="reopen">' +
+              t("بازگشایی برای داوری مجدد", "Open new review round") +
+              "</button>"
+            : "");
+        $("#close").onclick = () => modal.close();
+        if ($("#reopen"))
+          $("#reopen").onclick = () =>
+            changeReview(url + "/reopen", $("#reopen").textContent);
+        modal.showModal();
+      } catch (err) {
+        notify(err.message);
+      }
+    }
+    function detail(uid) {
+      const u = data.users.find((v) => v.id === uid) || {
+          id: uid,
+          tier: "free",
+          total: 0,
+          bonus: 0,
+          notes: "",
+        },
+        stats = u.statistics || {};
+      const actions = {
+        set: t("تغییر اشتراک", "Set plan"),
+        bonus: t("افزودن سهمیه امروز", "Today’s bonus"),
+        test: t("دسترسی آزمایشی", "Test access"),
+        free: t("دسترسی رایگان ویژه", "Free override"),
+        remove: t("حذف دسترسی ویژه", "Remove override"),
+        cancel: t("بازگشت به رایگان", "Cancel plan"),
+        notes: t("ذخیره یادداشت", "Save notes"),
+      };
+      modal.innerHTML =
+        '<div class="row between"><h2>' +
+        esc(u.name || u.id) +
+        '</h2><button id="close" aria-label="Close">✕</button></div><div class="details">' +
+        info(t("شناسه", "ID"), u.id) +
+        info(t("نام کاربری", "Username"), u.username) +
+        info(t("حرفه", "Career"), u.career) +
+        info(t("عضویت", "Joined"), date(u.created)) +
+        info(t("طرح", "Plan"), tier(u.tier)) +
+        info(t("پایان اشتراک", "Expires"), date(u.expires)) +
+        info(t("دسترسی ویژه", "Override"), u.override) +
+        info(t("پایان دسترسی", "Override expires"), date(u.override_until)) +
+        info(t("مصرف امروز", "Used today"), num(u.used || 0)) +
+        info(
+          t("مانده", "Remaining"),
+          u.remaining === null ? "∞" : u.remaining,
+        ) +
+        info(
+          t("نمایش منابع", "References"),
+          u.references == null
+            ? "—"
+            : u.references
+              ? t("بله", "Yes")
+              : t("خیر", "No"),
+        ) +
+        info(t("آخرین فعالیت", "Last active"), date(u.last)) +
+        info(t("کل درخواست‌ها", "Total queries"), num(u.total)) +
+        info(t("اعتبار افزوده", "Bonus"), num(u.bonus)) +
+        info(t("تصاویر", "Images"), num(stats.total_images || 0)) +
+        info(t("اسناد", "Documents"), num(stats.total_documents || 0)) +
+        "</div>" +
+        '<form class="stack" id="change"><label>' +
+        t("عملیات", "Action") +
+        '<select id="operation">' +
+        options(actions) +
+        '</select></label><label id="planWrap">' +
+        t("اشتراک", "Plan") +
+        '<select id="plan">' +
+        options(
+          Object.fromEntries(
+            Object.keys(tiers)
+              .filter((k) => k !== "free")
+              .map((k) => [k, tier(k)]),
+          ),
+        ) +
+        "</select></label>" +
+        '<label id="amountWrap"><span id="quantity"></span><input id="amount" type="number" min="1" max="3650" value="30" required></label><label><span id="memo"></span><textarea id="note" rows="2" maxlength="2000"></textarea></label><small id="summary"></small><div class="row end"><button class="primary" id="save">' +
+        t("اعمال تغییر", "Apply change") +
+        "</button></div></form>";
+      $("#close").onclick = () => modal.close();
+      if (u.tier !== "free") $("#plan").value = u.tier;
+      const op = $("#operation"),
+        amount = $("#amount"),
+        note = $("#note");
+      op.onchange = () => {
+        const a = op.value;
+        $("#planWrap").hidden = a !== "set";
+        $("#amountWrap").hidden = amount.disabled = [
+          "remove",
+          "cancel",
+          "notes",
+        ].includes(a);
+        $("#quantity").textContent =
+          a === "bonus"
+            ? t("تعداد پرسش اضافه", "Extra queries")
+            : t("مدت به روز", "Days");
+        amount.value = a === "bonus" ? 5 : a === "test" ? 7 : 30;
+        $("#memo").textContent =
+          a === "notes"
+            ? t("یادداشت مدیر", "Admin notes")
+            : t("توضیح عملیات", "Action note");
+        note.value = a === "notes" ? u.notes : "";
+        note.parentElement.hidden = ["remove", "bonus"].includes(a);
+        $("#summary").textContent =
+          (a === "free" || a === "test") && u.override
+            ? t(
+                "این تغییر جایگزین دسترسی ویژه فعلی می‌شود.",
+                "This replaces the existing override.",
+              )
+            : "";
+      };
+      op.onchange();
+      $("#change").onsubmit = async (e) => {
+        e.preventDefault();
+        const a = op.value,
+          n = Number(amount.value),
+          v = note.value,
+          plan = $("#plan").value;
+        const request = {
+          set: ["subscription/set", { tier: plan, duration_days: n, note: v }],
+          cancel: ["subscription/cancel", { reason: v }],
+          bonus: ["bonus?user_id=" + uid + "&count=" + n, {}],
+          remove: ["override/remove?user_id=" + uid, {}],
+          notes: ["user/notes", { notes: v }],
+        }[a] || [
+          "override/set",
+          {
+            override_type: a === "test" ? "test_mode" : "free_access",
+            expires_days: n,
+            note: v,
+          },
+        ];
+        const desc = [
+          actions[a],
+          uid,
+          a === "set" ? tier(plan) : "",
+          amount.disabled ? "" : n,
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        if (!confirm(desc + "؟")) return;
+        $("#save").disabled = true;
+        try {
+          await api(request[0], { user_id: uid, ...request[1] });
+          modal.close();
+          notify(t("تغییر ثبت شد", "Change saved"));
+          await load();
+        } catch (err) {
+          if ($("#summary")) $("#summary").textContent = err.message;
+        } finally {
+          if ($("#save")) $("#save").disabled = false;
+        }
+      };
+      modal.showModal();
+    }
+  </script>
 </html>

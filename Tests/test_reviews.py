@@ -81,3 +81,14 @@ async def test_dispute_round_isolation(manager):
     assert await manager.resolve_case(new_id, 103, "ENDORSE") == "INVALID"
     assert await manager.resolve_case(new_id, 103, "APPROVE") == "PENDING"
     manager.semantic_store.add_correction.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_distinct_managers_share_case_lock(manager):
+    other = EADLManager(manager.storage_path, manager.config_path)
+    other.config = manager.config
+    cid = await submit(manager)
+    states = await asyncio.gather(manager.resolve_case(cid, 101, "APPROVE"),
+                                  other.resolve_case(cid, 102, "APPROVE"))
+    assert sorted(states) == ["PENDING", "REVIEWED"]
+    assert len((await manager.get_case(cid))["reviews"]) == 2

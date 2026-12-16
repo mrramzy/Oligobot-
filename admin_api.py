@@ -20,6 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 import config
 from admin_overview import overview
+from eadl_manager import EADLManager
 from typing import Optional
 import json as json_mod
 
@@ -127,6 +128,29 @@ async def dashboard():
 @app.get("/api/overview")
 def get_overview(admin_id: int = Depends(get_admin)):
     return overview(subscription_manager.snapshot())
+
+
+@app.get("/api/reviews/{case_id}")
+async def review_details(case_id: str, admin_id: int = Depends(get_admin)):
+    case = await EADLManager().get_case(case_id)
+    if not case:
+        raise HTTPException(404, "Case unavailable")
+    return {k: case.get(k) for k in ("id", "status", "query", "response", "reviews", "comment")}
+
+
+@app.post("/api/reviews/{case_id}/reopen")
+async def reopen_review(case_id: str, admin_id: int = Depends(get_admin)):
+    new_id = await EADLManager().reopen_dispute(case_id, admin_id)
+    if not new_id:
+        raise HTTPException(409, "Review no longer disputed")
+    return {"case_id": new_id}
+
+
+@app.post("/api/experts/{user_id}/decision")
+async def decide_request(user_id: int, approved: bool, admin_id: int = Depends(get_admin)):
+    if not await EADLManager().process_access_request(user_id, approved):
+        raise HTTPException(409, "Request already handled")
+    return {"status": "ok"}
 
 
 @app.get("/api/stats")

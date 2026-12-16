@@ -6,6 +6,7 @@ Manages dynamic feedback and expert authorization.
 import json
 import os
 import asyncio
+from filelock import AsyncFileLock
 import uuid
 import time
 from typing import Dict, Any, List
@@ -31,6 +32,7 @@ class EADLManager:
         self.extra_reviewers = set()
 
         self._ensure_files()
+        self._config_stamp = os.stat(self.config_path).st_mtime_ns
         self.config = self._load_json(self.config_path, default={"experts": [], "admins": [], "requests": {}})
 
     def _ensure_files(self):
@@ -58,19 +60,31 @@ class EADLManager:
         await asyncio.to_thread(self._write_json_sync, path, data)
 
     # --- AUTHORIZATION ---
+    def _refresh_team(self):
+        try:
+            stamp = os.stat(self.config_path).st_mtime_ns
+            if stamp != self._config_stamp:
+                self.config = self._load_json(self.config_path, {})
+                self._config_stamp = stamp
+        except OSError:
+            self.config = {}
+            self._config_stamp = None
+
     def is_authorized(self, user_id: int) -> bool:
+        self._refresh_team()
         admins = self.config.get("admins", [])
         experts = self.config.get("experts", [])
         from config import ADMIN_USER_IDS
         return user_id in admins or user_id in experts or user_id in ADMIN_USER_IDS or user_id in self.extra_reviewers
 
     def is_admin(self, user_id: int) -> bool:
+        self._refresh_team()
         return user_id in self.config.get("admins", [])
 
     # --- ACCESS REQUEST MANAGEMENT ---
     async def request_access(self, user_id: int, user_info: str) -> bool:
         """Submits a request for EADL access."""
-        async with self.lock:
+        async with self.lock, AsyncFileLock(str(self.config_path) + ".lock", timeout=5):
             self.config = await asyncio.to_thread(self._load_json, self.config_path, {"experts": [], "admins": [], "requests": {}})
             
             if user_id in self.config["experts"] or user_id in self.config["admins"]:
@@ -93,19 +107,21 @@ class EADLManager:
 
     async def process_access_request(self, user_id: int, approved: bool):
         """Approves or rejects a request."""
-        async with self.lock:
+        async with self.lock, AsyncFileLock(str(self.config_path) + ".lock", timeout=5):
             self.config = await asyncio.to_thread(self._load_json, self.config_path, {"experts": [], "admins": [], "requests": {}})
             uid_str = str(user_id)
             
             # Remove from requests
-            if "requests" in self.config and uid_str in self.config["requests"]:
-                del self.config["requests"][uid_str]
+            if uid_str not in self.config.get("requests", {}):
+                return False
+            del self.config["requests"][uid_str]
             
             if approved:
                 if user_id not in self.config["experts"]:
                     self.config["experts"].append(user_id)
             
             await self._save_data(self.config, self.config_path)
+            return True
 
     # --- STATISTICS & SCORING ---
     async def get_stats(self, domain: str, keywords: List[str]) -> Dict[str, Any]:
@@ -123,7 +139,7 @@ class EADLManager:
         if not self.is_authorized(user_id):
             return False
 
-        async with self.lock:
+        async with self.lock, AsyncFileLock(str(self.storage_path) + ".lock", timeout=5):
             data = await asyncio.to_thread(self._load_json, self.storage_path, {})
             
             bucket = data.setdefault("reviewed_domains", {}).setdefault(
@@ -171,7 +187,7 @@ class EADLManager:
             "status": "PENDING"  # PENDING, REVIEWED
         }
         
-        async with self.lock:
+        async with self.lock, AsyncFileLock(str(self.cases_path) + ".lock", timeout=5):
             all_cases = await asyncio.to_thread(self._load_json, self.cases_path, {})
             all_cases[case_id] = case_data
             await self._save_data(all_cases, self.cases_path)
@@ -196,7 +212,7 @@ class EADLManager:
         from config import ADMIN_USER_IDS
         if not (self.is_admin(admin_id) or admin_id in ADMIN_USER_IDS):
             return None
-        async with self.lock:
+        async with self.lock, AsyncFileLock(str(self.cases_path) + ".lock", timeout=5):
             cases = await asyncio.to_thread(self._load_json, self.cases_path, {})
             old = cases.get(case_id)
             if not old or old["status"] != "DISPUTED":
@@ -222,7 +238,7 @@ class EADLManager:
         if verdict not in {"APPROVE", "REJECT", "CORRECT", "ENDORSE"}:
             return "INVALID"
         key = str(reviewer_id)
-        async with self.lock:
+        async with self.lock, AsyncFileLock(str(self.cases_path) + ".lock", timeout=5):
             cases = await asyncio.to_thread(self._load_json, self.cases_path, {})
             case = cases.get(case_id)
             if not case or case["status"] != "PENDING":
@@ -271,7 +287,7 @@ class EADLManager:
             except Exception:
                 retention_days = 30
         cutoff = time.time() - retention_days * 86400
-        async with self.lock:
+        async with self.lock, AsyncFileLock(str(self.cases_path) + ".lock", timeout=5):
             all_cases = await asyncio.to_thread(self._load_json, self.cases_path, {})
             to_delete = [
                 cid for cid, c in all_cases.items()

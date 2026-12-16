@@ -88,6 +88,8 @@ def overview(data):
         "time": now.isoformat(), "users": users, "warnings": warnings,
         "review": {"cases": queue, "counts": dict(Counter(c["status"] for c in queue)),
                    "experts": sorted(map(str, experts)), "requests": len(team.get("requests", {})),
+                   "applicants": [{"id": uid, "info": str(row.get("user_info", ""))[:100]}
+                                  for uid, row in team.get("requests", {}).items() if uid.isdecimal()],
                    "minimum": config.EADL_MIN_CONSENSUS},
         "resources": resources, "routes": config.ROUTER, "profile": config.LLM_PROFILE,
         "events": [{k: item.get(k) for k in ("timestamp", "user_id", "admin_id", "action",

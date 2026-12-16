@@ -61,3 +61,16 @@ def test_two_subscribers_preserve_updates(tmp_path):
     record = admin.snapshot()["users"]["13"]
     assert record["total_queries_all_time"] == 12
     assert record["tier"] == "pro"
+
+
+@pytest.mark.asyncio
+async def test_team_updates_visible_to_running_bot(dashboard, monkeypatch, tmp_path):
+    from eadl_manager import EADLManager
+    client, _ = dashboard
+    monkeypatch.setattr(config, "EADL_MEMORY_PATH", str(tmp_path / "memory.json"))
+    monkeypatch.setattr(config, "ADMIN_USER_IDS", [900])
+    manager = EADLManager()
+    assert not manager.is_authorized(42)
+    assert client.post("/api/experts/42/decision?admin_id=900&approved=true").is_success
+    assert manager.is_authorized(42)
+    assert client.get("/api/reviews/a?admin_id=900").json()["query"] == "clinical example"
