@@ -22,7 +22,8 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install fastapi uvicorn pydantic pydantic-settings \
-            python-multipart python-dotenv "python-jose[cryptography]" httpx pytest pytest-asyncio
+            python-multipart python-dotenv "python-jose[cryptography]" httpx pytest pytest-asyncio \
+            structlog pillow numpy pandas pytz python-docx PyMuPDF python-telegram-bot
 
       - name: Compile all modules (syntax gate)
         run: |
@@ -30,10 +31,10 @@ jobs:
             json_safe.py user_manager.py user_memory.py eadl_manager.py entity_extractor.py \
             webapp/backend webapp/core webapp/services
 
-      - name: Run webapp test suite
+      - name: Run core and webapp test suites
         env:
           ENVIRONMENT: development
           WEBAPP_DEV_LOGIN: "true"
           JWT_SECRET_KEY: ci-only-test-secret
         run: |
-          python -m pytest webapp/tests -q
+          python -m pytest Tests webapp/tests -q
