@@ -311,3 +311,6 @@ BTN_CAREER_ON = "✅ فعال‌سازی حالت شغلی"
 BTN_CAREER_OFF = "❌ غیرفعال‌سازی حالت شغلی"
 BTN_CAREER_SELECT = "📝 انتخاب شغل"
 BTN_WEBAPP = "🌐 وب‌اپ آزمایشگاهی"
+
+HEMATOLOGY_ATLAS = os.getenv("HEMATOLOGY_ATLAS", os.path.join(
+    BASE_DIR, "knowledge_base", "Clinical Hematology Atlas", "chunks.jsonl"))

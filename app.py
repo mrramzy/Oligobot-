@@ -324,4 +324,4 @@ if __name__ == '__main__':
         )
     else:
         logger.info("✅ Starting in POLLING mode (Dev/Beta)...")
-        app.run_polling(drop_pending_updates=True)
+        app.run_polling(drop_pending_updates=False)

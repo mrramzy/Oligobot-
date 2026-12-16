@@ -10,6 +10,8 @@ prompt loader and all original imports. The dual-mode RAG search logic.
 """
 
 import os
+from atlas_search import COMPARE, search_atlas
+from config import HEMATOLOGY_ATLAS
 from routing import image_domain, interleave_providers
 import asyncio
 import json
@@ -383,16 +385,22 @@ class RAGSystem:
                 else:
                     logger.warning("⚠️ Vision analysis returned no keywords.")
 
-                # 3. Combine & Rerank
-                all_docs = text_rag_docs
-                
-                if all_docs:
-                    # Rerank based on the generated keywords
-                    rerank_query = f"{img_category} {img_keywords}" if img_keywords else "Medical Image"
-                    retrieved_docs = await asyncio.to_thread(self._rerank_documents, all_docs, rerank_query, search_queries)
-                    retrieved_docs = retrieved_docs[:RAG_MAX_DOCS]
+                description = f"{img_keywords} {img_findings}".strip()
+                if domain == "hematology" and not domain_conflict:
+                    atlas = await asyncio.to_thread(search_atlas, description, HEMATOLOGY_ATLAS)
                 else:
-                    retrieved_docs = []
+                    atlas = []
+                candidates = {}
+                for doc in atlas + text_rag_docs:
+                    key = (doc.get("source"), doc.get("page"), doc.get("visuals"))
+                    if not all(key):
+                        key = doc.get("content", "")
+                    candidates.setdefault(str(key), doc)
+                if candidates:
+                    retrieved_docs = await asyncio.to_thread(
+                        self._rerank_documents, list(candidates.values()),
+                        f"{img_category} {description}", search_queries)
+                    retrieved_docs = retrieved_docs[:RAG_MAX_DOCS]
 
             elif mode in ["text", "document"]:
                 # Skip query refinement API for non-RAG intents (saves 2+ seconds)
@@ -553,7 +561,9 @@ class RAGSystem:
                     "You MUST NOT mention any books, sources, or references in your answer."
                 )
 
-            context_str_parts.append("\n--- VERIFIED REFERENCES (RAG CORE) ---")
+            if mode == "image":
+                context_str_parts.append(COMPARE)
+            context_str_parts.append("\n--- RETRIEVED REFERENCES (RAG CORE) ---")
             for i, doc in enumerate(retrieved_docs):
                 # Handle dict vs object & Flattened Metadata
                 if isinstance(doc, dict):
