@@ -101,3 +101,8 @@ clinical_rag/
 docs/SESSION_REPORT_*.md
 
 *.json.lock
+
+visual_index/
+*.npz
+Dataset/
+backups/

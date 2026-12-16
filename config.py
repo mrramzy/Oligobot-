@@ -314,3 +314,6 @@ BTN_WEBAPP = "🌐 وب‌اپ آزمایشگاهی"
 
 HEMATOLOGY_ATLAS = os.getenv("HEMATOLOGY_ATLAS", os.path.join(
     BASE_DIR, "knowledge_base", "Clinical Hematology Atlas", "chunks.jsonl"))
+
+RERANKER_ENABLED = os.getenv("RERANKER_ENABLED", "1") == "1"
+VISUAL_INDEX_PATH = os.getenv("VISUAL_INDEX_PATH", "")  # Opt-in, shadow retrieval only

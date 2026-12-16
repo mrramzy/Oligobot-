@@ -19,8 +19,7 @@ from collections import defaultdict
 from typing import List, Dict, Any, Optional, AsyncGenerator, Tuple
 import numpy as np
 from PIL import Image
-import torch
-from sentence_transformers import CrossEncoder
+from config import RERANKER_ENABLED, VISUAL_INDEX_PATH, EADL_ENABLED
 
 # ✅ ALL ORIGINAL CORE COMPONENTS ARE RESTORED.
 from redis_cache import RAGCache
@@ -85,7 +84,7 @@ class RAGSystem:
         self.prompt_cache = PromptCache(core_prompt_keys=core_prompts)
         self.eadl = EADLManager() # ✅ Initialize EADL
         from eadl_semantic_store import get_semantic_store
-        self.eadl_store = get_semantic_store()
+        self.eadl_store = get_semantic_store() if EADL_ENABLED else None
         self.eadl.semantic_store = self.eadl_store
         from config import PSL_PATH
         self.psl_path = PSL_PATH
@@ -94,8 +93,12 @@ class RAGSystem:
         self.entity_extractor = get_entity_extractor()
 
         # Initialize Cross-Encoder for Advanced Reranking
-        device = "cuda" if torch.cuda.is_available() else "cpu"
-        self.reranker = CrossEncoder(RERANKER_MODEL, device=device)
+        self.reranker = None
+        if RERANKER_ENABLED:
+            import torch
+            from sentence_transformers import CrossEncoder
+            device = "cuda" if torch.cuda.is_available() else "cpu"
+            self.reranker = CrossEncoder(RERANKER_MODEL, device=device)
 
         # 🧠 Initialize models for semantic grouping
         # ✅ منبع واحد امبدینگ: FAISS با همان مدلی که ایندکس را ساخته (آروان bge-m3) گروه‌بندی می‌شود،
@@ -109,7 +112,7 @@ class RAGSystem:
         }
         
         # ✅ ORIGINAL INIT MESSAGE RESTORED.
-        logger.info(f"RAGSystem initialized with Reranker ({RERANKER_MODEL}) on {device} and {len(self.embedding_models)} embedders for grouping.")
+        logger.info("RAG initialized, reranker enabled=%s", self.reranker is not None)
 
     # ✅ SPECIALIZED PROMPT LOADER METHOD RESTORED.
     def _load_specialized_prompt(self, domain: str) -> Optional[str]:
@@ -239,6 +242,9 @@ class RAGSystem:
         """
         if not docs:
             return []
+
+        if self.reranker is None:
+            return docs
 
         # Prepare inputs for CrossEncoder
         doc_contents = []
@@ -515,6 +521,10 @@ class RAGSystem:
         eadl_meta["domain"] = domain
         if mode == "image":
             eadl_meta["domain_conflict"] = domain_conflict
+            if VISUAL_INDEX_PATH and image_obj and domain == "hematology" and not domain_conflict:
+                from visual_index import shadow
+                eadl_meta["visual_shadow"] = await asyncio.to_thread(
+                    shadow, image_obj, VISUAL_INDEX_PATH)
             if domain_conflict:
                 llm_chat_history.append({"role": "system", "content":
                     "Caption and visual classification disagree. Explain the uncertainty and request clarification."})

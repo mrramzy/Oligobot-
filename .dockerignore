@@ -84,3 +84,8 @@ MDs/
 *.pyd
 .DS_Store
 Thumbs.db
+
+visual_index/
+*.npz
+Dataset/
+backups/
