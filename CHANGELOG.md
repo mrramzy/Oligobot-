@@ -1,3 +1,8 @@
+## 10.5 — RAG priorities
+
+- Recorded eight agreed RAG work items in the main checklist. Scientific citation verification and evidence selection lead with independent review criteria for full-index, bilingual evaluation and web and Telegram acceptance.
+- Documentation update. Revert this commit to restore the previous checklist.
+
 ## 10.5 — Full laptop index and Telegram trial
 
 - Added a repeatable 20-query FAISS/BM25 benchmark, honored FAISS_BRAIN_PATH, filtered zero-score votes, preserved the dense leader, and reused stored vectors for candidate grouping. Replaced the startup embedding request with real-query validation.
