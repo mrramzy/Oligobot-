@@ -313,29 +313,7 @@ class FaissKnowledgeProvider(KnowledgeBaseProvider):
                 allow_dangerous_deserialization=True
             )
             
-            # -------------------------------------------------------
-            # 🔧 DIMENSION GUARD (fail-loud, no silent model switch)
-            # -------------------------------------------------------
-            # نکته‌ی مهم: سوییچ خودکار به یک مدل محلیِ دلخواه (صرفاً چون بُعد جور است) باگ قبلی را
-            # پنهان می‌کرد — مدل کوئری باید *همان* مدلی باشد که ایندکس را ساخته، وگرنه بازیابی آشغال است
-            # حتی اگر بُعدها برابر باشند. پس به‌جای سوییچ بی‌صدا، اینجا فقط هشدار واضح می‌دهیم.
-            if not forced_embeddings:
-              try:
-                actual_d = self.vectorstore.index.d
-                model_d = len(self.embeddings.embed_query("test"))
-                if actual_d != model_d:
-                    logger.error(
-                        f"🚨 Embedding dimension mismatch! Index={actual_d}, current model={model_d}. "
-                        f"ایندکس با مدل دیگری ساخته شده. ربات باید ایندکس را با همین "
-                        f"EMBEDDING_PROVIDER فعلی بازسازی کند (یا provider را به مدلِ سازنده برگرداند). "
-                        f"تا آن زمان نتایج RAG نامعتبر است."
-                    )
-                else:
-                    logger.info(f"✅ Embedding dimension OK ({actual_d}) — index/model aligned.")
-              except Exception as e:
-                logger.warning(f"⚠️ Could not verify embedding dimension: {e}")
-
-            # -------------------------------------------------------
+            # Check the actual query vector at search time, without a paid startup probe.
             # 🔍 HYBRID SEARCH: Load BM25 Retrievers
             # -------------------------------------------------------
             self.bm25_retrievers = self._load_bm25_retrievers()
@@ -384,6 +362,10 @@ class FaissKnowledgeProvider(KnowledgeBaseProvider):
     
     def search_vector(self, query, vector, k, *, hybrid=True):
         """Search with a precomputed embedding for repeatable retrieval comparisons."""
+        if k <= 0:
+            return []
+        if len(vector) != self.vectorstore.index.d or not np.isfinite(vector).all():
+            raise ValueError("Query embedding does not match the FAISS index")
         vector_results = self.vectorstore.similarity_search_with_score_by_vector(vector, k=k)
         results_by_content = {}
         vector_ranks = {}
@@ -399,7 +381,14 @@ class FaissKnowledgeProvider(KnowledgeBaseProvider):
 
         for retriever in self.bm25_retrievers if hybrid else ():
             try:
-                matches = retriever.invoke(query)
+                # LangChain's top-k includes arbitrary documents even for an all-zero
+                # BM25 score array. Only let genuine lexical matches vote in RRF.
+                tokens = retriever.preprocess_func(query)
+                if not any(token in retriever.vectorizer.idf for token in tokens):
+                    continue
+                scores = retriever.vectorizer.get_scores(tokens)
+                ranked = np.argsort(-scores, kind="stable")[:min(k, retriever.k)]
+                matches = [retriever.docs[i] for i in ranked if scores[i] > 0]
             except Exception:
                 logger.warning("BM25 retriever failed", exc_info=True)
                 continue
