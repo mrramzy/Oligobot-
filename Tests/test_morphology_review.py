@@ -40,3 +40,15 @@ def test_model_omissions_disagreement_and_other_count_separately():
     }
     with pytest.raises(ValueError, match="same case IDs"):
         score({"x": {}}, first)
+
+
+def test_review_notes_are_backward_compatible_and_not_exposed_by_score():
+    model = {"x": {}}
+    reviewed = {"x": {"nuclear_shape": "unknown", "granules": "other",
+                      "cytoplasm": "unknown", "notes": {"granules": "no visible granules"}}}
+    report = score(model, reviewed)
+    assert report["features"]["granules"]["outside_vocabulary"] == 1
+    assert "no visible granules" not in str(report)
+    reviewed["x"]["notes"]["cytoplasm"] = "unexpected"
+    with pytest.raises(ValueError, match="outside the options"):
+        score(model, reviewed)

@@ -55,9 +55,15 @@ def score(model, first, second=None):
     for case_id, output in model.items():
         labels = [first[case_id]] if second is None else [first[case_id], second[case_id]]
         for label in labels:
-            if not isinstance(label, dict) or set(label) != set(FEATURES) or any(
+            if not isinstance(label, dict) or set(label) - {"notes"} != set(FEATURES) or any(
                     label[f] not in REVIEW_OPTIONS[f] for f in FEATURES):
                 raise ValueError("Each review needs one valid annotation per feature")
+            notes = label.get("notes", {})
+            if not isinstance(notes, dict) or any(
+                    field not in FEATURES or label[field] != "other"
+                    or not isinstance(note, str) or not 1 <= len(note.strip()) <= 160
+                    for field, note in notes.items()):
+                raise ValueError("Notes must describe features marked outside the options")
         predicted = observations(output)
         for field in FEATURES:
             reference = labels[0][field]
