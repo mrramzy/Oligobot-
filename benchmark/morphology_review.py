@@ -66,7 +66,15 @@ def images(root):
     return dict(sorted(cases.items()))
 
 
-def packet(cases):
+def review_options(schema):
+    if schema == "legacy":
+        return REVIEW_OPTIONS
+    if schema == "mature-v3":
+        return {f: (*mapping, "other", "unknown", "obscured") for f, mapping in MATURE_V3.items()}
+    raise ValueError("Unrecognized review schema")
+
+
+def packet(cases, *, schema="legacy"):
     rows = []
     for case_id, picture in cases.items():
         buffer = io.BytesIO()
@@ -74,7 +82,9 @@ def packet(cases):
         rows.append({"id": case_id, "src": "data:image/png;base64,"
                      + base64.b64encode(buffer.getvalue()).decode("ascii")})
     template = Path(__file__).with_name("morphology_review.html").read_text(encoding="utf-8")
-    return template.replace("__REVIEW_DATA__", json.dumps({"cases": rows, "options": REVIEW_OPTIONS}))
+    return template.replace("__REVIEW_DATA__", json.dumps({
+        "cases": rows, "options": review_options(schema), "schema": schema,
+    }))
 
 
 def validate_review(label, options):
@@ -91,14 +101,12 @@ def validate_review(label, options):
 
 def score(model, first, second=None, *, schema="legacy", guide=None):
     """Compare mature morphology and optionally replay a guide against human annotations."""
-    if schema not in {"legacy", "mature-v3"}:
-        raise ValueError("Unrecognized review schema")
+    options = review_options(schema)
     if set(model) != set(first) or (second is not None and set(model) != set(second)):
         raise ValueError("Files must include exactly the same case IDs")
     if guide is not None and (parsed := parse_guide(guide)) is None:
         raise ValueError("Guide must contain valid requires and guidance fields")
     mature = schema == "mature-v3"
-    options = {f: (*mapping, "unknown", "other") for f, mapping in MATURE_V3.items()} if mature else REVIEW_OPTIONS
     report = {field: dict(agreed=0, wrong=0, model_unknown=0, expert_unknown=0,
                           reviewer_disagreement=0, outside_vocabulary=0) for field in FEATURES}
     if mature:
@@ -118,7 +126,7 @@ def score(model, first, second=None, *, schema="legacy", guide=None):
             projected = MATURE_V3[field].get(reference) if mature else reference
             if any(label[field] != reference for label in labels[1:]):
                 result = "reviewer_disagreement"
-            elif reference == "unknown":
+            elif reference in {"unknown", "obscured"}:
                 result = "expert_unknown"
             elif reference == "other":
                 result = "outside_vocabulary"
@@ -178,6 +186,8 @@ def main():
         op.add_argument("output", type=Path)
         if command == "predict":
             op.add_argument("--live", action="store_true", required=True)
+        else:
+            op.add_argument("--schema", choices=("legacy", "mature-v3"), default="legacy")
     compare = commands.add_parser("score")
     compare.add_argument("model", type=Path)
     compare.add_argument("review", type=Path)
@@ -196,7 +206,7 @@ def main():
         cases = images(args.val)
         if args.output.exists():
             raise FileExistsError(args.output)
-        content = packet(cases) if args.command == "packet" else json.dumps(
+        content = packet(cases, schema=args.schema) if args.command == "packet" else json.dumps(
             asyncio.run(predict(cases)), indent=2)
         with args.output.open("x", encoding="utf-8") as stream:
             stream.write(content)

@@ -92,3 +92,14 @@ def test_guide_replay_keeps_contradiction_separate_from_indeterminate():
     assert result["guide_replay"]["model_no_match"]["supported"] == 1
     with pytest.raises(ValueError, match="Guide must contain"):
         score(model, review, schema="mature-v3", guide="free text")
+
+
+def test_mature_packet_options_are_scorable_and_exclude_precursors():
+    page = packet({"example": Image.new("RGB", (8, 8))}, schema="mature-v3")
+    assert '"schema": "mature-v3"' in page and '"obscured"' in page
+    assert "round_oval_myeloid_precursor" not in page
+    result = score({"x": {"nuclear_shape": "bilobed"}},
+                   {"x": {"nuclear_shape": "obscured", "granules": "unknown", "cytoplasm": "other"}},
+                   schema="mature-v3")
+    assert result["features"]["nuclear_shape"]["expert_unknown"] == 1
+    assert result["comparable_features"] == 0

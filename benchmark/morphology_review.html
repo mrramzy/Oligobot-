@@ -35,13 +35,33 @@
   <p>داوری را مستقل انجام دهید. پاسخ‌ها تا زمان دانلود در همین صفحه می‌مانند و با بستن یا تازه‌سازی آن پاک می‌شوند.</p>
 </main>
 <script>
-  const {cases,options} = __REVIEW_DATA__;
+  const {cases,options,schema} = __REVIEW_DATA__;
   const words = {
     nuclear_shape:"شکل هسته", granules:"گرانول‌ها", cytoplasm:"سیتوپلاسم",
     bilobed:"دولوبی", multilobed:"چندلوبی", round:"گرد", kidney_shaped:"کلیوی",
     coarse_orange_red:"درشت نارنجی‌ـ‌قرمز", dense_dark_purple:"متراکم بنفش تیره",
     fine_pale:"ریز و کم‌رنگ", narrow_blue_rim:"حاشیهٔ آبی باریک",
-    abundant_gray_blue:"فراوان خاکستری‌ـ‌آبی", other:"خارج از گزینه‌ها", unknown:"نامشخص"
+    abundant_gray_blue:"فراوان خاکستری‌ـ‌آبی", other:"خارج از گزینه‌ها",
+    unknown:"نامشخص", obscured:"پوشیده و قابل ارزیابی نیست",
+    multilobed_neutrophil:"چندلوبه با پل‌های باریک و کروماتین درشت",
+    bilobed_eosinophil:"دولوبه با پل کروماتینی",
+    round_clumped_lymphocyte:"گرد با کروماتین متراکم",
+    obscured_lobulated_basophil:"طرح لوبولهٔ نسبی، بخشی زیر گرانول‌های تیره",
+    indented_kidney_horseshoe_monocyte:"فرورفته، کلیوی یا نعل‌اسبی با کروماتین باز",
+    convoluted_lacy_monocyte:"چین‌خورده با کروماتین توری",
+    round_indented_reactive_lymphocyte:"گرد یا کمی فرورفته با کروماتین بازتر",
+    fine_pale_neutrophilic:"ریز و کم‌رنگ، صورتی تا قهوه‌ای روشن",
+    coarse_orange_red_eosinophilic:"درشت، یکنواخت و نارنجی‌ـ‌قرمز",
+    dense_dark_purple_basophilic:"درشت و متراکم، بنفش‌ـ‌سیاه",
+    agranular:"گرانول واضح دیده نمی‌شود",
+    azurophilic_fine_monocytic:"ریز و غبارآلود، قرمز‌ـ‌ارغوانی",
+    azurophilic_coarse_lymphocytic:"چند گرانول درشت‌تر قرمز‌ـ‌ارغوانی",
+    toxic_prominent_granulation:"گرانول‌های آزروفیلیک پررنگ و برجسته",
+    abundant_gray_blue_ground_glass:"فراوان خاکستری‌ـ‌آبی با نمای مات",
+    moderate_pale_blue_scalloped:"آبی کم‌رنگ و متوسط، با حاشیهٔ فرورفته",
+    abundant_vacuolated_blebbing:"فراوان خاکستری‌ـ‌آبی همراه با واکوئل یا زائدهٔ حاشیه‌ای",
+    colorless_pale_pink:"بی‌رنگ تا صورتی بسیار کم‌رنگ",
+    deep_basophilic_perinuclear_halo:"آبی پررنگ با هالهٔ روشن دور هسته"
   };
   const byId = id => document.getElementById(id);
   const answers = Object.fromEntries(cases.map(c => [c.id, {}]));
@@ -102,7 +122,7 @@
     const url = URL.createObjectURL(new Blob([JSON.stringify(answers,null,2)],{type:"application/json"}));
     const a = document.createElement("a");
     a.href = url;
-    a.download = "oligobot-morphology-review.json";
+    a.download = schema === "mature-v3" ? "oligobot-mature-v3-review.json" : "oligobot-morphology-review.json";
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
