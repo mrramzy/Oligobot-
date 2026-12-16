@@ -41,3 +41,33 @@ def test_missing_prompt_has_distinct_revision():
     _, sources = capture({})
     assert all(item["sha256"] is None for item in sources)
     assert psl_revision(sources) != psl_revision(capture({"hematology": "now available"})[1])
+
+
+def test_conflicting_image_uses_core_psl_and_requests_clarification():
+    from routing import image_domain
+
+    sources = []
+    domain, conflict = image_domain("pathology", "HEMATOLOGY")
+    prompts = {"system_core": "Core", "pathology": "Pathology instructions"}
+    rendered = build_system_prompt(
+        "DIAGNOSTIC", prompts, mode="image", domain=domain, psl_sources=sources,
+        load_specialized_prompt=prompts.get, domain_conflict=conflict,
+    )
+    contents = " ".join(item["content"] for item in rendered)
+    assert "confirm the specimen type" in contents
+    assert "Pathology instructions" not in contents
+    assert "IMAGE FUSION PROTOCOL" not in contents
+    assert "pathology" not in {item["name"] for item in sources}
+
+
+def test_recognized_image_categories_select_the_corresponding_psl():
+    from routing import VISUAL_DOMAINS, image_domain
+
+    for expected in VISUAL_DOMAINS:
+        domain, conflict = image_domain("diagnostic_protocol", expected.upper())
+        sources = []
+        build_system_prompt(
+            "DIAGNOSTIC", {}, mode="image", domain=domain, domain_conflict=conflict,
+            load_specialized_prompt=lambda name: f"PSL for {name}", psl_sources=sources,
+        )
+        assert sources[-1]["name"] == expected

@@ -368,7 +368,9 @@ class RAGSystem:
                 text_rag_docs = []
                 search_queries = []
 
-                if img_keywords:
+                if domain_conflict:
+                    logger.info("Image reference search skipped because the caption and vision category disagree")
+                elif img_keywords:
                     # Primary: combined category + keywords
                     search_queries.append(f"{img_category} {img_keywords}")
 
@@ -534,9 +536,6 @@ class RAGSystem:
                 from visual_index import shadow
                 eadl_meta["visual_shadow"] = await asyncio.to_thread(
                     shadow, image_obj, VISUAL_INDEX_PATH)
-            if domain_conflict:
-                llm_chat_history.append({"role": "system", "content":
-                    "Caption and visual classification disagree. Explain the uncertainty and request clarification."})
         eadl_meta["keywords"] = keywords if isinstance(keywords, list) else [keywords]
 
         # 🧠 STEP 4.5a: SEMANTIC CORRECTION INJECTION (مستقل از intent)
@@ -637,7 +636,7 @@ class RAGSystem:
             conceptual_keywords = ["best", "بهترین", "opinion", "بنظرت", "compare", "مقایسه", "which is better", "کدومه"]
             is_conceptual = any(kw in user_query.lower() for kw in conceptual_keywords)
 
-            if intent != "CASUAL" and not is_conceptual:
+            if intent != "CASUAL" and not is_conceptual and not domain_conflict:
                 logger.warning("⚠️ No RAG documents retrieved. Forcing fallback mode.")
                 context_str_parts.append(
                     "**NOTICE:** No internal library references were found for this specific query.\n"
@@ -663,7 +662,8 @@ class RAGSystem:
             mode=mode,
             domain=domain,
             load_specialized_prompt=self._load_specialized_prompt,
-            psl_sources=psl_sources
+            psl_sources=psl_sources,
+            domain_conflict=domain_conflict
         )
         eadl_meta["psl_revision"] = psl_revision(psl_sources)
         llm_chat_history.extend(prompt_messages)
@@ -676,7 +676,7 @@ class RAGSystem:
         # For text mode, the payload is the structured list of messages.
         if image_obj:
             # Inject vision analysis findings into the prompt for the LLM
-            if img_keywords or img_findings:
+            if not domain_conflict and (img_keywords or img_findings):
                 vision_context_parts = [f"VISION ANALYSIS RESULT (category: {img_category}):"]
                 if img_keywords:
                     vision_context_parts.append(f"Keywords: {img_keywords}")

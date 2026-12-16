@@ -7,6 +7,9 @@ import asyncio
 from dataclasses import dataclass
 from typing import Any, AsyncGenerator, Dict, List, Optional
 
+from intent_rules import Intent, fast_intent
+from routing import detect_clinical_domain
+
 
 @dataclass
 class IntentResult:
@@ -37,22 +40,7 @@ class LLMRouter:
 
     @staticmethod
     def _detect_domain(query: str) -> str:
-        try:
-            from utils import detect_clinical_domain
-            return detect_clinical_domain(query) or "OTHER"
-        except Exception:
-            q = query.lower()
-            if any(k in q for k in ("هموگلوبین", "cbc", "پلاکت", "آنمی", "گلبول", "hematology", "hemoglobin", "rbc", "wbc")):
-                return "HEMATOLOGY"
-            if any(k in q for k in ("ادرار", "کست", "urinalysis", "urine", "crystal")):
-                return "URINALYSIS"
-            if any(k in q for k in ("انگل", "ژیاردی", "آمیب", "گیمزا", "parasite", "malaria")):
-                return "PARASITOLOGY"
-            if any(k in q for k in ("پاتولوژی", "بیوپسی", "pathology", "histology")):
-                return "PATHOLOGY"
-            if any(k in q for k in ("قند", "کراتینین", "آنزیم", "بیوشیمی", "chemistry", "alt", "ast", "bun")):
-                return "CLINICAL_CHEMISTRY"
-            return "OTHER"
+        return detect_clinical_domain(query) or "OTHER"
 
     async def analyze_intent(
         self,
@@ -64,38 +52,31 @@ class LLMRouter:
         domain = self._detect_domain(query)
         manager = self._get_intent_manager()
 
+        history = [
+            {"role": m.get("role", "user"), "content": m.get("content", "")}
+            for m in (context or [])[-4:]
+        ]
         if manager is not None:
             try:
-                history = [
-                    {"role": m.get("role", "user"), "content": m.get("content", "")}
-                    for m in (context or [])[-4:]
-                ]
-                intent_enum = await manager.detect_intent(query, history)
-                intent_name = getattr(intent_enum, "name", "EDUCATIONAL")
-                confidence = 0.72 if intent_name == "DIAGNOSTIC" else 0.90
-                return IntentResult(
-                    intent=intent_name,
-                    domain=domain,
-                    confidence=confidence,
-                    requires_expert_review=(intent_name == "DIAGNOSTIC" and domain != "OTHER"),
-                )
+                result = await manager.detect_intent(query, history)
+                intent_name = getattr(result, "name", "EDUCATIONAL")
             except Exception:
-                pass
+                intent_name = self._offline_intent(query, history)
+        else:
+            intent_name = self._offline_intent(query, history)
 
-        q_lower = query.lower()
-        casual_markers = ("سلام", "درود", "خوبی", "مرسی", "ممنون", "hello", "hi", "thanks")
-        if len(q_lower.split()) <= 5 and any(w in q_lower for w in casual_markers):
-            return IntentResult(intent="CASUAL", domain="OTHER", confidence=0.95)
-
-        is_diagnostic = any(c.isdigit() for c in query) or any(
-            w in q_lower for w in ("بیمار", "نتیجه", "تفسیر", "آزمایش", "تشخیص", "cbc")
-        )
+        if intent_name in {"CASUAL", "IRRELEVANT"}:
+            domain = "OTHER"
         return IntentResult(
-            intent="DIAGNOSTIC" if is_diagnostic else "EDUCATIONAL",
+            intent=intent_name,
             domain=domain,
-            confidence=0.78 if is_diagnostic else 0.88,
-            requires_expert_review=is_diagnostic and domain != "OTHER",
+            confidence=0.72 if intent_name == "DIAGNOSTIC" else 0.90,
+            requires_expert_review=(intent_name == "DIAGNOSTIC" and domain != "OTHER"),
         )
+
+    @staticmethod
+    def _offline_intent(query, history):
+        return (fast_intent(query, history) or Intent.EDUCATIONAL).name
 
     async def stream_generate(
         self,

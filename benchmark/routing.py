@@ -3,7 +3,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from utils import detect_clinical_domain
+from routing import detect_clinical_domain
 
 
 def evaluate():

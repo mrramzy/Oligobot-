@@ -48,7 +48,7 @@ def _load_vip_config():
 VIP_SOURCES, GUIDELINE_SOURCES = _load_vip_config()
 
 
-def build_system_prompt(intent: str, prompt_cache, career_context: str = "", mode: str = "text", domain: str = "", load_specialized_prompt=None, *, psl_sources=None) -> list:
+def build_system_prompt(intent: str, prompt_cache, career_context: str = "", mode: str = "text", domain: str = "", load_specialized_prompt=None, *, psl_sources=None, domain_conflict=False) -> list:
     """
     Build system prompt messages based on intent, mode, and domain.
     
@@ -105,7 +105,7 @@ def build_system_prompt(intent: str, prompt_cache, career_context: str = "", mod
         # Skip when the detected domain falls back to 'diagnostic_protocol', because that
         # core prompt is already injected above for DIAGNOSTIC — avoids double injection.
         should_load_specialized = (mode == "image") or (intent == "DIAGNOSTIC")
-        if should_load_specialized and domain and domain != "diagnostic_protocol":
+        if should_load_specialized and not domain_conflict and domain and domain != "diagnostic_protocol":
             logger.info(f"🔬 Loading specialized prompt for domain: {domain} (mode={mode}, intent={intent})")
             if load_specialized_prompt:
                 specialized_prompt = load_specialized_prompt(domain)
@@ -117,7 +117,7 @@ def build_system_prompt(intent: str, prompt_cache, career_context: str = "", mod
         # 🧬 IMAGE FUSION PROTOCOL (لایه‌ی ۳: تقاطعِ مشاهده‌ی بصری با رفرنس‌های متنی)
         # فقط برای حالت تصویر: به مدل می‌گوییم تشخیص نهایی را از تقاطع «آنچه در عکس دید»
         # با «توصیفات/رفرنس‌های بازیابی‌شده» بسازد تا توهم به حداقل برسد.
-        if mode == "image":
+        if mode == "image" and not domain_conflict:
             fusion_rule = (
                 "**IMAGE FUSION PROTOCOL (ضدِ توهم):**\n"
                 "1. ابتدا فقط آنچه را در تصویر می‌بینی توصیف کن (مورفولوژی، نه تشخیص).\n"
@@ -148,4 +148,10 @@ def build_system_prompt(intent: str, prompt_cache, career_context: str = "", mod
         combined_prompt = "\n\n---\n\n".join(filter(None, active_prompts))
         messages.append({"role": "system", "content": combined_prompt})
     
+    if mode == "image" and domain_conflict:
+        messages.append({
+            "role": "system",
+            "content": "The caption and image category disagree. Explain the uncertainty, ask the user "
+                       "to confirm the specimen type, and defer diagnostic interpretation until then.",
+        })
     return messages
