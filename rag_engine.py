@@ -10,7 +10,7 @@ prompt loader and all original imports. The dual-mode RAG search logic.
 """
 
 import os
-import tempfile
+from routing import image_domain, interleave_providers
 import asyncio
 import json
 from collections import defaultdict
@@ -31,7 +31,7 @@ from logging_config import setup_logging, get_logger # CORRECT IMPORT
 # ✅ ALL ORIGINAL AI, SEARCH, AND UTILITY MODULES ARE RESTORED.
 from ai_models import generate_response, generate_response_stream, refine_search_query, analyze_image_for_rag
 from embeddings import MyGoogleEmbeddings, LocalEmbeddings, get_rag_embeddings
-from async_rag_search import async_text_search, async_image_search
+from async_rag_search import async_text_search
 from utils import detect_clinical_domain, get_time_prompt_hint
 from config import ROUTER, RERANKER_MODEL, EMBEDDING_MODEL # Import main heavy model & Reranker
 from key_manager import KeyManager # ✅ Key Rotation Manager
@@ -226,10 +226,7 @@ class RAGSystem:
 
             all_representatives.extend(representatives)
 
-        # Sort by original distance/score before returning, to keep best candidates first
-        all_representatives.sort(key=lambda d: d.get('distance', 1.0))
-        
-        final_candidates = all_representatives[:max_candidates]
+        final_candidates = interleave_providers(all_representatives, max_candidates)
         logger.info(f"   ↳ Selected {len(final_candidates)} diverse candidates for reranking (from {len(all_representatives)} groups).")
         return final_candidates
 
@@ -325,31 +322,34 @@ class RAGSystem:
         img_findings = ""
         img_parasite_stage = ""
         img_count_estimate = ""
+        domain_conflict = False
         img_category = "OTHER"
 
         if strategy.get("use_rag", False):
             mode = strategy.get("mode")
             if mode == "image" and image_obj:
-                # 1. Run legacy image search AND vision analysis concurrently
-                with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tmp:
-                    image_obj.save(tmp.name)
-                    image_path = tmp.name
-
-                legacy_docs_task = async_image_search(image_path=image_path, k=3)
-                vision_analysis_task = analyze_image_for_rag(image_obj, expected_category=domain.upper() if domain else None)
-                legacy_docs, analysis_result = await asyncio.gather(legacy_docs_task, vision_analysis_task, return_exceptions=True)
-                if isinstance(legacy_docs, Exception):
-                    logger.warning(f"⚠️ Legacy image search failed: {legacy_docs}")
-                    legacy_docs = []
-                if isinstance(analysis_result, Exception):
-                    logger.warning(f"⚠️ Vision analysis failed: {analysis_result}")
-                    analysis_result = {"keywords": "", "category": "OTHER", "findings": ""}
-                os.remove(image_path)
+                try:
+                    analysis_result = await analyze_image_for_rag(
+                        image_obj, expected_category=domain.upper() if domain else None
+                    )
+                    if not isinstance(analysis_result, dict):
+                        analysis_result = {}
+                except Exception:
+                    logger.warning("Vision analysis unavailable", exc_info=True)
+                    analysis_result = {}
 
                 # 2. Vision-to-Text RAG (Enhanced with domain-specific findings)
-                img_keywords = analysis_result.get("keywords", "")
+                def as_text(value):
+                    if isinstance(value, list):
+                        return ", ".join(map(str, value))
+                    return str(value or "")
+
+                img_keywords = as_text(analysis_result.get("keywords"))
                 img_category = analysis_result.get("category", "OTHER")
-                img_findings = analysis_result.get("findings", "")
+                domain, domain_conflict = image_domain(domain, img_category)
+                if metadata is not None:
+                    metadata["detected_domain"] = domain
+                img_findings = as_text(analysis_result.get("findings"))
                 img_parasite_stage = analysis_result.get("parasite_stage", "")
                 img_count_estimate = analysis_result.get("count_estimate", "")
 
@@ -384,13 +384,13 @@ class RAGSystem:
                     logger.warning("⚠️ Vision analysis returned no keywords.")
 
                 # 3. Combine & Rerank
-                all_docs = text_rag_docs + legacy_docs
+                all_docs = text_rag_docs
                 
                 if all_docs:
                     # Rerank based on the generated keywords
                     rerank_query = f"{img_category} {img_keywords}" if img_keywords else "Medical Image"
                     retrieved_docs = await asyncio.to_thread(self._rerank_documents, all_docs, rerank_query, search_queries)
-                    retrieved_docs = retrieved_docs[:5]
+                    retrieved_docs = retrieved_docs[:RAG_MAX_DOCS]
                 else:
                     retrieved_docs = []
 
@@ -506,6 +506,11 @@ class RAGSystem:
         # ✅ حلقه‌ی یادگیری: domain/keywords واقعی را برای ثبت درستِ کیس برگردان (مستقل از intent).
         #    قبلاً handlers مقدار غلط "DIAGNOSTIC"/[] ذخیره می‌کرد و آمار هرگز match نمی‌شد.
         eadl_meta["domain"] = domain
+        if mode == "image":
+            eadl_meta["domain_conflict"] = domain_conflict
+            if domain_conflict:
+                llm_chat_history.append({"role": "system", "content":
+                    "Caption and visual classification disagree. Explain the uncertainty and request clarification."})
         eadl_meta["keywords"] = keywords if isinstance(keywords, list) else [keywords]
 
         # 🧠 STEP 4.5a: SEMANTIC CORRECTION INJECTION (مستقل از intent)

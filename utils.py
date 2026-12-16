@@ -151,6 +151,8 @@ _DOMAIN_PRIORITY = ['parasitology', 'urinalysis', 'cytopathology', 'hematology',
 # generic 'diagnostic_protocol' instead of being misrouted (e.g. blood glucose → urinalysis).
 _DOMAIN_KEYWORDS = {
     'hematology': [
+        'لام هماتو', 'مغز استخوان', 'bone marrow', 'd-dimer', 'd dimer', 'دی دایمر',
+        'وارفارین', 'هپارین', 'ufh', 'aptt', 'انعقاد',
         'خون', 'blood', 'cbc', 'هموگلوبین', 'hemoglobin', 'hgb', 'hct', 'hematocrit', 'هماتوکریت',
         'گلبول قرمز', 'گلبول سفید', 'rbc', 'wbc', 'پلاکت', 'platelet', 'plt',
         'mcv', 'mch', 'mchc', 'rdw', 'لنفوسیت', 'lymphocyte', 'نوتروفیل', 'neutrophil',
@@ -167,6 +169,7 @@ _DOMAIN_KEYWORDS = {
         'آتیپی', 'atypia',
     ],
     'pathology': [
+        'لام پاتو',
         'بافت شناسی', 'بافت‌شناسی', 'histology', 'histopathology', 'بیوپسی', 'biopsy',
         'نکروز', 'necrosis', 'فیبروز', 'fibrosis', 'کارسینوما', 'carcinoma',
         'آدنوکارسینوما', 'adenocarcinoma', 'آدنوما', 'adenoma', 'سرطان', 'cancer',
@@ -219,7 +222,7 @@ def detect_clinical_domain(text: str) -> str:
     if not text or not isinstance(text, str):
         return 'diagnostic_protocol'
 
-    text_lower = text.lower()
+    text_lower = text.lower().replace("‌", " ").replace("ي", "ی").replace("ك", "ک")
 
     domain_scores = {
         domain: sum(1 for kw in keywords if _keyword_matches(kw, text_lower))
