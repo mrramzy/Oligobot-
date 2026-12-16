@@ -198,18 +198,24 @@ class RAGSystem:
         for provider, doc_list in docs_by_provider.items():
             provider_key = "FAISS" if "FAISS" in provider else "ChromaDB" if "ChromaDB" in provider else None
             if not provider_key or provider_key not in self.embedding_models:
-                # If provider is unknown, just take the first few docs
-                all_representatives.extend(doc_list[:2])
+                # Keep retrieval order when semantic grouping is unavailable.
+                all_representatives.extend(doc_list[:max_candidates])
                 continue
 
             embedding_model = self.embedding_models[provider_key]
             doc_contents = [d.get('content', '') or d.get('page_content', '') for d in doc_list]
             
             try:
-                doc_embeddings = await asyncio.to_thread(embedding_model.embed_documents, doc_contents)
+                doc_embeddings = np.asarray(
+                    await asyncio.to_thread(embedding_model.embed_documents, doc_contents),
+                    dtype=float,
+                )
+                if (doc_embeddings.ndim != 2 or doc_embeddings.shape[0] != len(doc_list)
+                        or not np.isfinite(doc_embeddings).all()):
+                    raise ValueError("Invalid embedding batch for candidate grouping")
             except Exception as e:
                 logger.error(f"Failed to embed documents for grouping ({provider_key}): {e}")
-                all_representatives.extend(doc_list[:2]) # Fallback
+                all_representatives.extend(doc_list[:max_candidates])
                 continue
 
             # 3. Iterative Grouping and Selection for this provider's docs
@@ -217,7 +223,9 @@ class RAGSystem:
             representative_embeddings = []
             for i, doc in enumerate(doc_list):
                 embedding = np.array(doc_embeddings[i])
-                if np.linalg.norm(embedding) == 0: continue # Skip empty embeddings
+                if np.linalg.norm(embedding) == 0:
+                    representatives.append(doc)
+                    continue
 
                 is_similar = False
                 for rep_embedding in representative_embeddings:

@@ -356,7 +356,8 @@ class FaissKnowledgeProvider(KnowledgeBaseProvider):
         # Scan brain_index for any BM25 pickle files (copied there by merger)
         if os.path.exists(self.index_dir):
             for root, dirs, files in os.walk(self.index_dir):
-                for file in files:
+                dirs.sort()
+                for file in sorted(files):
                     if "bm25_retriever" in file and file.endswith(".pkl"):
                         path = os.path.join(root, file)
                         try:
@@ -379,64 +380,50 @@ class FaissKnowledgeProvider(KnowledgeBaseProvider):
             # 1. Vector Search (Semantic)
             vector_results = self.vectorstore.similarity_search_with_score(query, k=k)
             
-            # 2. BM25 Search (Keyword) - if available
-            bm25_results = []
-            if self.bm25_retrievers:
-                for retriever in self.bm25_retrievers:
-                    try:
-                        # BM25Retriever returns list of Documents
-                        res = retriever.invoke(query)
-                        bm25_results.extend(res[:k]) # Take top k from each book
-                    except Exception:
-                        pass
-            
-            # 3. Reciprocal Rank Fusion (RRF)
-            # Combine results if we have BM25, otherwise just use vector
-            if not bm25_results:
-                final_docs = vector_results
-            else:
-                # RRF Algorithm
-                fused_scores = {}
-                
-                # Process Vector Results
-                for rank, (doc, score) in enumerate(vector_results):
-                    content = doc.page_content
-                    if content not in fused_scores:
-                        fused_scores[content] = {'doc': doc, 'score': 0.0, 'vector_score': score}
-                    fused_scores[content]['score'] += 1.0 / (rank + 60)
-                    
-                # Process BM25 Results
-                for rank, doc in enumerate(bm25_results):
-                    content = doc.page_content
-                    if content not in fused_scores:
-                        fused_scores[content] = {'doc': doc, 'score': 0.0, 'vector_score': 1.0} # Default distance
-                    fused_scores[content]['score'] += 1.0 / (rank + 60)
-                
-                # Sort by RRF score descending
-                sorted_items = sorted(fused_scores.values(), key=lambda x: x['score'], reverse=True)
-                
-                # Convert back to format expected by system (doc, score)
-                # We use 1/RRF_score as 'distance' to maintain compatibility (lower is better logic? No, usually distance is lower=better)
-                # Actually, rag_engine expects 'distance' or 'score'. 
-                # Let's return the doc and attach the hybrid score to metadata.
-                final_docs = []
-                for item in sorted_items[:k]:
-                    doc = item['doc']
-                    # We fake a distance for compatibility, but real score is in metadata
-                    doc.metadata['hybrid_score'] = item['score']
-                    final_docs.append((doc, item.get('vector_score', 0.5)))
+            results_by_content = {}
+            vector_ranks = {}
+            keyword_ranks = {}
 
-            results = []
-            for doc, score in final_docs:
-                # Extract metadata and content
-                res = doc.metadata.copy()
-                res['content'] = doc.page_content
-                res['distance'] = float(score)
-                if 'hybrid_score' in doc.metadata:
-                    res['hybrid_score'] = doc.metadata['hybrid_score']
-                results.append(res)
-            
-            return results
+            for rank, (doc, distance) in enumerate(vector_results, start=1):
+                content = doc.page_content
+                if content not in results_by_content:
+                    results_by_content[content] = {
+                        **doc.metadata, "content": content, "distance": float(distance),
+                    }
+                    vector_ranks[content] = rank
+
+            for retriever in self.bm25_retrievers:
+                try:
+                    matches = retriever.invoke(query)
+                except Exception:
+                    logger.warning("BM25 retriever failed", exc_info=True)
+                    continue
+                for rank, doc in enumerate(matches[:k], start=1):
+                    content = doc.page_content
+                    if rank < keyword_ranks.get(content, k + 1):
+                        keyword_ranks[content] = rank
+                        if content not in vector_ranks:
+                            results_by_content[content] = {
+                                **doc.metadata, "content": content, "distance": 1.0,
+                            }
+
+            if not keyword_ranks:
+                return list(results_by_content.values())[:k]
+
+            # A passage gets one vote per retrieval method. Independent BM25
+            # indexes contribute their best rank, even if books overlap.
+            reciprocal_rank_offset = 60
+            for content, result in results_by_content.items():
+                result["hybrid_score"] = sum(
+                    1.0 / (reciprocal_rank_offset + ranks[content])
+                    for ranks in (vector_ranks, keyword_ranks)
+                    if content in ranks
+                )
+            return sorted(
+                results_by_content.values(),
+                key=lambda result: result["hybrid_score"],
+                reverse=True,
+            )[:k]
         except Exception as e:
             logger.error(f"❌ FAISS search error: {e}", exc_info=True)
             return []

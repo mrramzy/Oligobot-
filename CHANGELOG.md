@@ -1,3 +1,10 @@
+## 10.5 — FAISS retrieval
+
+- Fuse FAISS vector ranks with the best BM25 rank per passage across independent book indexes. Retain vector citation metadata and avoid mutating documents stored in FAISS.
+- Keep ranked candidates up to the existing budget when grouping embeddings are unavailable or malformed.
+- Verified 72 tests and a local FAISS + BM25 fixture covering book order, duplicate votes, citation metadata, vector-only search and grouping fallback. Confirmed the laptop contains a FAISS index and three BM25 files by directory listing. Production relevance and latency still require a benchmark.
+- Verified the private backup before editing. Revert this commit to roll back. No database migration.
+
 ## 10.5 — Text specialty routing
 
 - Added short educational and diagnostic text guidance for biochemistry, microbiology, preanalytical, transfusion and quality. A nonempty private PSL/<domain>.md replaces its default. Hash the actual selected text. Image routes and FAISS-only search remain unchanged.
