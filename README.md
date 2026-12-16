@@ -1,4 +1,4 @@
-# 🤖 OLIGOBOT 10.5.0 — Medical RAG Telegram Bot
+# 🤖 OLIGOBOT 10.5.0 — Medical Laboratory Assistant Bot
 
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -269,7 +269,7 @@ This project is licensed under the MIT License — see the [LICENSE](LICENSE) fi
 ---
 
 <p align="center">
-  <b>OLIGOBOT V10</b> · Medical RAG Engine · Built with heart for clinical laboratory professionals and Medical Experts
+  <b>OLIGOBOT V10.5</b> · OligoRAG Engine · Built with heart for clinical laboratory professionals and Medical Experts
 </p>
 <p align="center">
   <b>Hooman Ramezany</b> 
