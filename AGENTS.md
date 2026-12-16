@@ -9,3 +9,5 @@ limitations and rollback steps in CHANGELOG.md. Use a feature branch and run
 
 Track the agreed 15-stage plan in docs/OLIGOBOT-CHECKLIST.fa.md. Update the
 status and remaining acceptance work when a stage changes.
+
+Write project reports intended to represent the owner in Hooman's first-person voice.
