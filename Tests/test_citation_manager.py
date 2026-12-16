@@ -21,3 +21,28 @@ def test_get_display_name():
     result = cm.get_display_name("henry", "fa")
     assert isinstance(result, str)
     assert len(result) > 0
+
+
+def test_paginated_citations_use_source_page_and_visual_metadata(tmp_path):
+    cm = CitationManager(tmp_path / "missing-aliases.json")
+    docs = [
+        {"source": "Clinical Atlas", "page": "54", "visuals": "FIGURE 5.13"},
+        {"metadata": {"source": "Clinical Atlas", "page": 55, "visuals": "TABLE 5.13"}},
+    ]
+    answer = (
+        "یافته (Clinical Atlas، صفحه ۵۴، جدول ۵.۱۳). "
+        "همان شماره (Clinical Atlas، صفحه ۵۵، شکل ۵.۱۳). "
+        "ارجاع اشتباه (Clinical Atlas، صفحه 62)."
+    )
+    result = cm.format_answer_with_citations(docs, answer)
+    assert "(Clinical Atlas، صفحه ۵۴، تصویر ۵.۱۳)" in result
+    assert "(Clinical Atlas، صفحه ۵۵، جدول ۵.۱۳)" in result
+    assert "صفحه 62" not in result
+
+
+def test_paginated_citation_ambiguous_visual_keeps_page(tmp_path):
+    cm = CitationManager(tmp_path / "missing-aliases.json")
+    docs = [{"source": "Atlas", "page": 54, "visuals": "FIGURE 5.13, TABLE 5.13"}]
+    assert cm.format_answer_with_citations(
+        docs, "(Atlas، صفحه 54، جدول 5.13)"
+    ) == "(Atlas، صفحه 54)"

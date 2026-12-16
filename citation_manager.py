@@ -9,6 +9,7 @@ bilingual citation formatting for the final RAG response, respecting user prefer
 import re
 import json
 import sys
+import unicodedata
 from typing import List, Dict, Any, Literal
 
 # Fix encoding for Windows console
@@ -126,6 +127,62 @@ class CitationManager:
 
         return False
 
+    _CITATION = re.compile(
+        r"\((?P<source>[^()،,\n]+)[،,]\s*(?:(?:صفحه|pages?|pp?\.)\s*)"
+        r"(?P<page>[\d]+)(?:[،,]\s*(?P<visual>[^()\n]+))?\s*\)",
+        re.IGNORECASE,
+    )
+    _VISUAL = re.compile(
+        r"(?P<kind>tables?|figures?|figs?\.?|images?|جدول|شکل|تصویر)\s+"
+        r"(?P<id>\d+(?:[.\-]\d+)*(?:[a-z](?![a-z]))?)",
+        re.IGNORECASE,
+    )
+
+    @staticmethod
+    def _normalize_key(value):
+        text = unicodedata.normalize("NFKC", str(value)).casefold().strip()
+        return "".join(str(unicodedata.decimal(c)) if c.isdecimal() else c for c in text)
+
+    def _validate_paginated_citations(self, response, retrieved_docs, lang):
+        evidence = {}
+        missing_source = {"", "none", "null", "unknown"}
+        for doc in retrieved_docs:
+            if isinstance(doc, dict):
+                meta = {**doc, **(doc.get("metadata") or {})}
+            else:
+                meta = getattr(doc, "metadata", {})
+            source = meta.get("source")
+            if self._normalize_key(source) in missing_source:
+                continue
+            page = self._normalize_key(meta.get("page"))
+            typed_ids = {}
+            for match in self._VISUAL.finditer(str(meta.get("visuals") or "")):
+                identifier = self._normalize_key(match["id"])
+                kind = "table" if match["kind"].casefold().startswith(("table", "جدول")) else "figure"
+                typed_ids.setdefault(identifier, set()).add(kind)
+            for alias in (source, self.get_display_name(source, lang)):
+                key = (self._normalize_key(alias), page)
+                for identifier, kinds in typed_ids.items():
+                    evidence.setdefault(key, {}).setdefault(identifier, set()).update(kinds)
+                evidence.setdefault(key, {})
+
+        def render(match):
+            key = (self._normalize_key(match["source"]), self._normalize_key(match["page"]))
+            if key not in evidence:
+                return " "
+            visual = self._VISUAL.fullmatch((match["visual"] or "").strip())
+            page_label, separator = ("صفحه", "، ") if lang == "fa" else ("p.", ", ")
+            base = f"({match['source'].strip()}{separator}{page_label} {match['page']}"
+            if visual:
+                kinds = evidence[key].get(self._normalize_key(visual["id"]), set())
+                if len(kinds) == 1:
+                    kind = next(iter(kinds))
+                    label = {"table": "جدول", "figure": "تصویر"}[kind] if lang == "fa" else kind.title()
+                    return f"{base}{separator}{label} {visual['id']})"
+            return f"{base})"
+
+        return self._CITATION.sub(render, response)
+
     def format_answer_with_citations(
         self, 
         retrieved_docs: List[Dict[str, Any]], 
@@ -134,11 +191,10 @@ class CitationManager:
         lang: Literal['fa', 'en'] = 'fa'
     ) -> str:
         """
-        Pass-through function. The LLM is now responsible for generating citations
-        based on the context provided in the prompt. This function is kept for
-        architectural consistency.
+        Validate the paginated citation format against retrieved metadata.
+        The text of the claim requires a separate evidence review.
         """
-        if not show_references:
+        if not show_references or not llm_response:
             return llm_response
 
         # 🛡️ SAFETY NET: Post-process to replace long English titles with Persian aliases
@@ -153,6 +209,7 @@ class CitationManager:
                 llm_response = pattern.sub(persian_name, llm_response)
 
         # 🛡️ ارجاعِ دیداری را فارسی کن: Table→جدول، Figure/Image→تصویر (هیچ واژهٔ انگلیسی نماند)
-        llm_response = self._normalize_visual_terms(llm_response)
+        if lang == "fa":
+            llm_response = self._normalize_visual_terms(llm_response)
 
-        return llm_response
+        return self._validate_paginated_citations(llm_response, retrieved_docs, lang)

@@ -1,3 +1,9 @@
+## 10.5 — Reference library and citation metadata
+
+- Added a read-only PDF inventory with SHA-256 comparisons and a reference onboarding plan. Verified eight distinct PDFs on the laptop and listed four PDFs in the matching Drive folder.
+- Validate paginated parenthetical citations against retrieved source and page metadata. Resolve unambiguous figure and table labels from the retrieved entry. This scope covers the shared RAG formatter. Claim verification and the separate web text pipeline remain open.
+- Verified private backup and 76 tests. One optional FAISS test was skipped in the minimal environment. Revert this commit to restore the previous formatter. No index migration.
+
 ## 10.5 — RAG priorities
 
 - Recorded eight agreed RAG work items in the main checklist. Scientific citation verification and evidence selection lead with independent review criteria for full-index, bilingual evaluation and web and Telegram acceptance.
