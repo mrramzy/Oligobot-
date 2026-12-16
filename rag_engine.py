@@ -37,6 +37,7 @@ from utils import detect_clinical_domain, get_time_prompt_hint
 from config import ROUTER, RERANKER_MODEL, EMBEDDING_MODEL # Import main heavy model & Reranker
 from key_manager import KeyManager # ✅ Key Rotation Manager
 from eadl_manager import EADLManager # ✅ EADL Manager
+from prompt_provenance import psl_revision
 from prompt_builder import build_system_prompt, VIP_SOURCES, GUIDELINE_SOURCES
 from entity_extractor import get_entity_extractor
 from token_config import (
@@ -654,14 +655,17 @@ class RAGSystem:
             llm_chat_history.insert(0, {"role": "system", "content": final_context_str})
 
         # --- DYNAMIC PROMPT SELECTION STRATEGY (delegated to prompt_builder) ---
+        psl_sources = []
         prompt_messages = build_system_prompt(
             intent=intent,
             prompt_cache=self.prompt_cache,
             career_context=strategy.get('career_context', ''),
             mode=mode,
             domain=domain,
-            load_specialized_prompt=self._load_specialized_prompt
+            load_specialized_prompt=self._load_specialized_prompt,
+            psl_sources=psl_sources
         )
+        eadl_meta["psl_revision"] = psl_revision(psl_sources)
         llm_chat_history.extend(prompt_messages)
 
         llm_chat_history.extend(chat_history)

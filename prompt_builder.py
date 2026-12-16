@@ -8,6 +8,8 @@ import os
 import json
 import logging
 
+from prompt_provenance import record_psl
+
 logger = logging.getLogger(__name__)
 
 # VIP SOURCES (Authority Boost List)
@@ -46,7 +48,7 @@ def _load_vip_config():
 VIP_SOURCES, GUIDELINE_SOURCES = _load_vip_config()
 
 
-def build_system_prompt(intent: str, prompt_cache, career_context: str = "", mode: str = "text", domain: str = "", load_specialized_prompt=None) -> list:
+def build_system_prompt(intent: str, prompt_cache, career_context: str = "", mode: str = "text", domain: str = "", load_specialized_prompt=None, *, psl_sources=None) -> list:
     """
     Build system prompt messages based on intent, mode, and domain.
     
@@ -64,21 +66,28 @@ def build_system_prompt(intent: str, prompt_cache, career_context: str = "", mod
     messages = []
     
     active_prompts = []
+
+    def core(key):
+        text = prompt_cache.get(key) or ""
+        if psl_sources is not None:
+            record_psl(psl_sources, key, text)
+        return text
+
     
     # 1. System Core & Identity (Always Required)
-    active_prompts.append(prompt_cache.get("system_core"))
+    active_prompts.append(core("system_core"))
     
     # 2. Security Shield (Always Required)
-    active_prompts.append(prompt_cache.get("prompt_injection_shield"))
+    active_prompts.append(core("prompt_injection_shield"))
     
     # 3. Intent-Specific Logic
     if intent in ["DIAGNOSTIC", "EDUCATIONAL"]:
         if intent == "DIAGNOSTIC":
             logger.info("🏥 Diagnostic Intent: Activating Diagnostic Protocol.")
-            active_prompts.append(prompt_cache.get("diagnostic_protocol"))
+            active_prompts.append(core("diagnostic_protocol"))
         
         # 4. Human Interaction & Formatting Rules
-        active_prompts.append(prompt_cache.get("human_interaction"))
+        active_prompts.append(core("human_interaction"))
         
         # 5. Career Context (if enabled)
         if career_context:
@@ -100,6 +109,8 @@ def build_system_prompt(intent: str, prompt_cache, career_context: str = "", mod
             logger.info(f"🔬 Loading specialized prompt for domain: {domain} (mode={mode}, intent={intent})")
             if load_specialized_prompt:
                 specialized_prompt = load_specialized_prompt(domain)
+                if psl_sources is not None:
+                    record_psl(psl_sources, domain, specialized_prompt)
                 if specialized_prompt:
                     messages.append({"role": "system", "content": specialized_prompt})
         
@@ -121,7 +132,7 @@ def build_system_prompt(intent: str, prompt_cache, career_context: str = "", mod
     elif intent == "CASUAL":
         casual_rule = "Rule for Casual Talk: Directly answer the user's latest question. Do not refer to previous turns or thank them for past feedback unless they are giving feedback in the *current* message. When career mode is ON, adapt your tone and depth to the user's professional level — do NOT assume they are in a laboratory or mention lab-specific scenarios unless they bring it up first."
         
-        active_prompts.append(prompt_cache.get("human_interaction"))
+        active_prompts.append(core("human_interaction"))
         active_prompts.append(casual_rule)
         if career_context:
             active_prompts.append(career_context)
@@ -133,7 +144,7 @@ def build_system_prompt(intent: str, prompt_cache, career_context: str = "", mod
         # in normal flow. Build a minimal valid prompt and fall through to the normal
         # 3-tuple return so we never emit a malformed payload.
         logger.error(f"RAG engine received an unhandled intent: {intent}")
-        active_prompts.append(prompt_cache.get("human_interaction"))
+        active_prompts.append(core("human_interaction"))
         combined_prompt = "\n\n---\n\n".join(filter(None, active_prompts))
         messages.append({"role": "system", "content": combined_prompt})
     

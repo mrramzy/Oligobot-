@@ -72,7 +72,7 @@ def parse_answer(text):
     return first if first in LABELS or first == "unknown" else "unparsed"
 
 
-async def predict_bot(sample):
+async def predict_bot(sample, revisions=None):
     from rag_engine import RAGSystem
     engine = RAGSystem()
     predictions = []
@@ -83,6 +83,8 @@ async def predict_bot(sample):
             image_obj=im, metadata={})
         if not meta:
             raise RuntimeError("Pipeline unavailable. Check configuration before continuing.")
+        if revisions is not None and meta.get("psl_revision"):
+            revisions.add(meta["psl_revision"])
         predictions.append(parse_answer(answer))
     return predictions
 
@@ -104,5 +106,9 @@ if __name__ == "__main__":
     args = parser.parse_args()
     sample = load_sample(args.root, args.per_class, args.seed)
     method = "bot_train_only" if args.live else "color_leave_one_out"
-    predictions = asyncio.run(predict_bot(sample)) if args.live else color_baseline(sample)
-    print(json.dumps({"method": method, **metrics(sample, predictions)}, indent=2))
+    revisions = set()
+    predictions = asyncio.run(predict_bot(sample, revisions)) if args.live else color_baseline(sample)
+    report = {"method": method, **metrics(sample, predictions)}
+    if args.live:
+        report["psl_revisions"] = sorted(revisions)
+    print(json.dumps(report, indent=2))

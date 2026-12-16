@@ -52,6 +52,7 @@ async def run(args):
     import ai_models
     from config import HEMATOLOGY_ATLAS, PSL_PATH, ROUTER
     from prompt_builder import build_system_prompt
+    from prompt_provenance import psl_revision
 
     if not Path(HEMATOLOGY_ATLAS).is_file():
         raise FileNotFoundError("Configure HEMATOLOGY_ATLAS before requesting inference")
@@ -60,8 +61,9 @@ async def run(args):
               "diagnostic_protocol", "hematology"}
     if not needed.issubset(prompts):
         raise ValueError("The clinical prompt set is incomplete")
+    psl_sources = []
     messages = build_system_prompt("DIAGNOSTIC", prompts, mode="image", domain="hematology",
-                                   load_specialized_prompt=prompts.get)
+                                   load_specialized_prompt=prompts.get, psl_sources=psl_sources)
     prompt = "\n".join(m["content"] for m in messages) + "\n" + QUESTION
     prompt += "\nآزمون طبقه‌بندی آموزشی است. فقط یک برچسب انگلیسی با حروف کوچک بدون توضیح خروجی بده."
 
@@ -71,7 +73,9 @@ async def run(args):
             model=ROUTER["vision"], _fallback=True)
 
     sample = load_sample(args.root, args.per_class, args.seed)
-    return await compare(sample, ai_models.analyze_image_for_rag, answer, prompt, HEMATOLOGY_ATLAS)
+    report = await compare(sample, ai_models.analyze_image_for_rag, answer, prompt, HEMATOLOGY_ATLAS)
+    report["psl_revision"] = psl_revision(psl_sources)
+    return report
 
 
 if __name__ == "__main__":
