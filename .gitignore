@@ -99,3 +99,5 @@ user_profiles.json
 PSL/
 clinical_rag/
 docs/SESSION_REPORT_*.md
+
+*.json.lock

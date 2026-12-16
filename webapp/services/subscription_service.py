@@ -255,7 +255,7 @@ class SubscriptionService:
 
     async def get_revenue_stats(self) -> Dict[str, Any]:
         self._ensure_init()
-        data = self._manager.data if self._manager is not None else self._load_fallback()
+        data = self._manager.snapshot() if self._manager is not None else self._load_fallback()
         payments = data.get("payments", [])
         verified = [p for p in payments if p.get("status") == "verified"]
         return {

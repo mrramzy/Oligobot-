@@ -17,7 +17,9 @@ from fastapi import FastAPI, HTTPException, Depends, Query, Request, Header
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, FileResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+import config
+from admin_overview import overview
 from typing import Optional
 import json as json_mod
 
@@ -37,15 +39,15 @@ from subscription_manager import (
 class SetTierRequest(BaseModel):
     user_id: int
     tier: str  # "free", "basic", "pro", "enterprise"
-    duration_days: int = 30
+    duration_days: int = Field(30, ge=1, le=3650)
     note: str = ""
 
 class OverrideRequest(BaseModel):
     user_id: int
     override_type: str  # "test_mode", "free_access", "bonus_creds"
-    expires_days: int = 30
+    expires_days: int = Field(30, ge=1, le=3650)
     note: str = ""
-    bonus_queries: int = 0
+    bonus_queries: int = Field(0, ge=0, le=100000)
 
 class CancelRequest(BaseModel):
     user_id: int
@@ -83,7 +85,7 @@ app.add_middleware(
 @app.middleware("http")
 async def utf8_middleware(request: Request, call_next):
     response = await call_next(request)
-    response.headers["Content-Type"] = response.headers.get("content-type", "") + "; charset=utf-8"
+    response.headers["Cache-Control"] = "no-store"
     return response
 
 # ==========================================
@@ -121,6 +123,11 @@ async def dashboard():
 # ==========================================
 # STATS ENDPOINTS
 # ==========================================
+
+@app.get("/api/overview")
+def get_overview(admin_id: int = Depends(get_admin)):
+    return overview(subscription_manager.snapshot())
+
 
 @app.get("/api/stats")
 async def get_stats(admin_id: int = Depends(get_admin)):
@@ -202,7 +209,7 @@ async def remove_override(user_id: int = Query(...), admin_id: int = Depends(get
     return {"status": "ok", "message": f"Override removed for user {user_id}"}
 
 @app.post("/api/bonus")
-async def grant_bonus(user_id: int, count: int = Query(...), 
+async def grant_bonus(user_id: int, count: int = Query(..., ge=1, le=100000),
                       note: str = "", admin_id: int = Depends(get_admin)):
     """Grant bonus queries to user."""
     subscription_manager.grant_bonus_queries(user_id, count, admin_id, note)
@@ -215,7 +222,7 @@ async def grant_bonus(user_id: int, count: int = Query(...),
 @app.post("/api/user/notes")
 async def set_notes(req: NoteRequest, admin_id: int = Depends(get_admin)):
     """Set admin notes for a user."""
-    subscription_manager.set_admin_notes(req.user_id, req.notes)
+    subscription_manager.set_admin_notes(req.user_id, req.notes, admin_id)
     return {"status": "ok"}
 
 @app.get("/api/tiers")
@@ -236,7 +243,7 @@ async def get_tiers():
 @app.get("/api/payment-history")
 async def get_payment_history(admin_id: int = Depends(get_admin), limit: int = Query(50)):
     """Get recent payment/action history."""
-    history = subscription_manager.data.get("payments", [])
+    history = subscription_manager.snapshot().get("payments", [])
     return sorted(history, key=lambda x: x.get("timestamp", ""), reverse=True)[:limit]
 
 # ==========================================
@@ -244,7 +251,7 @@ async def get_payment_history(admin_id: int = Depends(get_admin), limit: int = Q
 # ==========================================
 
 @app.post("/api/quick/grant-test")
-async def quick_grant_test(user_id: int, days: int = Query(7), admin_id: int = Depends(get_admin)):
+async def quick_grant_test(user_id: int, days: int = Query(7, ge=1, le=3650), admin_id: int = Depends(get_admin)):
     """Quick action: Grant test mode to a user."""
     subscription_manager.set_override(
         user_id=user_id,
@@ -256,7 +263,7 @@ async def quick_grant_test(user_id: int, days: int = Query(7), admin_id: int = D
     return {"status": "ok", "message": f"Test mode granted to user {user_id} for {days} days"}
 
 @app.post("/api/quick/grant-free")
-async def quick_grant_free(user_id: int, days: int = Query(30), admin_id: int = Depends(get_admin)):
+async def quick_grant_free(user_id: int, days: int = Query(30, ge=1, le=3650), admin_id: int = Depends(get_admin)):
     """Quick action: Grant free full access to a user."""
     subscription_manager.set_override(
         user_id=user_id,
@@ -268,7 +275,7 @@ async def quick_grant_free(user_id: int, days: int = Query(30), admin_id: int = 
     return {"status": "ok", "message": f"Free access granted to user {user_id} for {days} days"}
 
 @app.post("/api/quick/give-pro")
-async def quick_give_pro(user_id: int, days: int = Query(30), admin_id: int = Depends(get_admin)):
+async def quick_give_pro(user_id: int, days: int = Query(30, ge=1, le=3650), admin_id: int = Depends(get_admin)):
     """Quick action: Give PRO subscription to a user."""
     subscription_manager.set_tier(
         user_id=user_id,
@@ -286,6 +293,6 @@ async def quick_give_pro(user_id: int, days: int = Query(30), admin_id: int = De
 if __name__ == "__main__":
     import uvicorn
     print("🚀 Starting OLIGOBOT Admin Dashboard...")
-    print(f"📊 Dashboard: http://localhost:8080")
+    print(f"📊 Dashboard: http://localhost:{config.ADMIN_DASHBOARD_PORT}")
     print(f"🔑 Admin IDs: {ADMIN_USER_IDS}")
-    uvicorn.run(app, host="0.0.0.0", port=8080)
+    uvicorn.run(app, host="0.0.0.0", port=config.ADMIN_DASHBOARD_PORT)

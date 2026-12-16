@@ -12,7 +12,9 @@ Admin can:
 
 import json
 import os
-import time
+from functools import wraps
+from filelock import FileLock
+from json_safe import atomic_write_json
 from enum import Enum
 from typing import Dict, Any, Optional, List
 from datetime import datetime, timedelta
@@ -75,6 +77,22 @@ class OverrideType(Enum):
     EXPIRED_GRANT = "expired_grant"  # Time-limited access
 
 
+def synchronized(method):
+    """Reload once per outer call, including calls by other bot/admin processes."""
+    @wraps(method)
+    def run(self, *args, **kwargs):
+        with self._file_lock:
+            if self._file_lock.lock_counter > 1:
+                return method(self, *args, **kwargs)
+            self.data = self._load_data()
+            self._dirty = False
+            result = method(self, *args, **kwargs)
+            if self._dirty:
+                atomic_write_json(self.data_path, self.data)
+            return result
+    return run
+
+
 class SubscriptionManager:
     """
     Manages user subscriptions, admin overrides, and access control.
@@ -86,32 +104,32 @@ class SubscriptionManager:
             from config import SUBSCRIPTION_DATA_PATH
             data_file = SUBSCRIPTION_DATA_PATH
         self.data_path = data_file
+        self._file_lock = FileLock(str(data_file) + ".lock", timeout=5)
         self.data = self._load_data()
         
     def _load_data(self) -> Dict[str, Any]:
-        if os.path.exists(self.data_path):
-            try:
-                with open(self.data_path, 'r', encoding='utf-8') as f:
-                    return json.load(f)
-            except Exception as e:
-                logger.error(f"Failed to load subscription data: {e}")
-        return {"users": {}, "payments": [], "overrides": {}}
-    
-    def _save_data(self):
         try:
-            tmp_path = f"{self.data_path}.tmp"
-            with open(tmp_path, 'w', encoding='utf-8') as f:
-                json.dump(self.data, f, ensure_ascii=False, indent=2)
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(tmp_path, self.data_path)
-        except Exception as e:
-            logger.error(f"Failed to save subscription data: {e}")
-    
+            with open(self.data_path, encoding="utf-8") as stream:
+                data = json.load(stream)
+        except FileNotFoundError:
+            return {"users": {}, "payments": [], "overrides": {}}
+        for name, kind in (("users", dict), ("payments", list), ("overrides", dict)):
+            if not isinstance(data.setdefault(name, kind()), kind):
+                raise ValueError(f"Unexpected subscription schema: {name}")
+        return data
+
+    def _save_data(self):
+        self._dirty = True
+
+    @synchronized
+    def snapshot(self):
+        return self.data
+
     # ==========================================
     # USER SUBSCRIPTION MANAGEMENT
     # ==========================================
     
+    @synchronized
     def get_user_subscription(self, user_id: int) -> Dict[str, Any]:
         """Get user's subscription info."""
         uid_str = str(user_id)
@@ -133,6 +151,7 @@ class SubscriptionManager:
             self._save_data()
         return self.data["users"][uid_str]
     
+    @synchronized
     def set_tier(self, user_id: int, tier: SubscriptionTier, duration_days: int = 30, admin_id: int = 0, note: str = ""):
         """Set user's subscription tier."""
         uid_str = str(user_id)
@@ -158,6 +177,7 @@ class SubscriptionManager:
         self._save_data()
         logger.info(f"Subscription set: user={user_id}, tier={tier.value}, duration={duration_days}d, admin={admin_id}")
     
+    @synchronized
     def cancel_subscription(self, user_id: int, admin_id: int = 0, reason: str = ""):
         """Cancel/downgrade user to FREE."""
         uid_str = str(user_id)
@@ -180,6 +200,7 @@ class SubscriptionManager:
         self._save_data()
         logger.info(f"Subscription cancelled: user={user_id}, from={old_tier}, admin={admin_id}")
     
+    @synchronized
     def is_subscription_active(self, user_id: int) -> bool:
         """Check if subscription is still valid (not expired)."""
         sub = self.get_user_subscription(user_id)
@@ -192,6 +213,7 @@ class SubscriptionManager:
                 return False
         return True
     
+    @synchronized
     def get_tier_config(self, user_id: int) -> Dict[str, Any]:
         """Get tier configuration for user."""
         sub = self.get_user_subscription(user_id)
@@ -210,8 +232,10 @@ class SubscriptionManager:
         today = datetime.now(pytz.timezone('Asia/Tehran')).strftime("%Y-%m-%d")
         if sub.get("last_query_date") != today:
             sub["daily_queries_used"] = 0
+            sub["daily_bonus"] = 0
             sub["last_query_date"] = today
     
+    @synchronized
     def get_remaining_queries(self, user_id: int) -> int:
         """Get remaining queries for today."""
         sub = self.get_user_subscription(user_id)
@@ -224,8 +248,11 @@ class SubscriptionManager:
             return 999999
         
         used = sub.get("daily_queries_used", 0)
-        return max(0, daily_limit - used)
+        override = self.get_override(user_id) or {}
+        extra = override.get("bonus_queries", 0) if override.get("type") == "bonus_creds" else 0
+        return max(0, daily_limit + sub.get("daily_bonus", 0) + extra - used)
     
+    @synchronized
     def can_query(self, user_id: int) -> bool:
         """Check if user can make a query."""
         # Admin always can
@@ -249,6 +276,7 @@ class SubscriptionManager:
         
         return self.get_remaining_queries(user_id) > 0
     
+    @synchronized
     def increment_usage(self, user_id: int):
         """Increment daily query count and track activity."""
         sub = self.get_user_subscription(user_id)
@@ -262,6 +290,7 @@ class SubscriptionManager:
     # ADMIN OVERRIDE SYSTEM
     # ==========================================
     
+    @synchronized
     def set_override(self, user_id: int, override_type: OverrideType, 
                      admin_id: int, expires_days: int = 30, note: str = "",
                      bonus_queries: int = 0):
@@ -289,10 +318,13 @@ class SubscriptionManager:
             override_data["expires_at"] = None  # Permanent
         
         self.data["overrides"][uid_str] = override_data
+        self.data["payments"].append({"user_id": user_id, "action": "override",
+            "admin_id": admin_id, "timestamp": override_data["created_at"], "note": override_type.value})
         self._save_data()
         
         logger.info(f"Admin override set: user={user_id}, type={override_type.value}, admin={admin_id}, expires={expires_days}d")
     
+    @synchronized
     def get_override(self, user_id: int) -> Optional[Dict[str, Any]]:
         """Get admin override for user (if any and not expired)."""
         uid_str = str(user_id)
@@ -312,18 +344,23 @@ class SubscriptionManager:
         
         return override
     
+    @synchronized
     def remove_override(self, user_id: int, admin_id: int = 0):
         """Remove admin override."""
         uid_str = str(user_id)
         if uid_str in self.data["overrides"]:
             del self.data["overrides"][uid_str]
+            self.data["payments"].append({"user_id": user_id, "action": "remove_override",
+                "admin_id": admin_id, "timestamp": datetime.now(pytz.timezone("Asia/Tehran")).isoformat()})
             self._save_data()
             logger.info(f"Admin override removed: user={user_id}, admin={admin_id}")
     
+    @synchronized
     def grant_bonus_queries(self, user_id: int, count: int, admin_id: int, note: str = ""):
         """Grant bonus daily queries to user."""
         sub = self.get_user_subscription(user_id)
-        sub["daily_queries_used"] = max(0, sub.get("daily_queries_used", 0) - count)
+        self._reset_daily_if_needed(sub)
+        sub["daily_bonus"] = sub.get("daily_bonus", 0) + count
         self._save_data()
         
         self.data["payments"].append({
@@ -341,6 +378,7 @@ class SubscriptionManager:
     # ACCESS CHECK (MAIN ENTRY POINT)
     # ==========================================
     
+    @synchronized
     def check_access(self, user_id: int) -> Dict[str, Any]:
         """
         Main access check. Returns detailed status.
@@ -406,6 +444,7 @@ class SubscriptionManager:
     # ADMIN LISTING & STATS
     # ==========================================
     
+    @synchronized
     def get_all_users_summary(self) -> List[Dict[str, Any]]:
         """Get summary of all users for admin dashboard."""
         summary = []
@@ -434,6 +473,7 @@ class SubscriptionManager:
         
         return sorted(summary, key=lambda x: x["daily_used"], reverse=True)
     
+    @synchronized
     def get_platform_stats(self) -> Dict[str, Any]:
         """Get platform-wide statistics."""
         users = self.data.get("users", {})
@@ -460,10 +500,13 @@ class SubscriptionManager:
             "total_payments": len(payments),
         }
     
-    def set_admin_notes(self, user_id: int, notes: str):
+    @synchronized
+    def set_admin_notes(self, user_id: int, notes: str, admin_id: int = 0):
         """Set admin notes for a user."""
         sub = self.get_user_subscription(user_id)
         sub["admin_notes"] = notes
+        self.data["payments"].append({"user_id": user_id, "action": "notes",
+            "admin_id": admin_id, "timestamp": datetime.now(pytz.timezone("Asia/Tehran")).isoformat()})
         self._save_data()
 
 
