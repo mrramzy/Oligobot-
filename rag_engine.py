@@ -19,7 +19,7 @@ from collections import defaultdict
 from typing import List, Dict, Any, Optional, AsyncGenerator, Tuple
 import numpy as np
 from PIL import Image
-from config import RERANKER_ENABLED, VISUAL_INDEX_PATH, EADL_ENABLED
+from config import RERANKER_ENABLED, VISUAL_INDEX_PATH, EADL_ENABLED, EADL_IMAGE_SHADOW
 
 # ✅ ALL ORIGINAL CORE COMPONENTS ARE RESTORED.
 from redis_cache import RAGCache
@@ -328,6 +328,7 @@ class RAGSystem:
         retrieved_docs = []
         img_keywords = ""
         img_findings = ""
+        img_morphology = {}
         img_parasite_stage = ""
         img_count_estimate = ""
         domain_conflict = False
@@ -358,6 +359,8 @@ class RAGSystem:
                 if metadata is not None:
                     metadata["detected_domain"] = domain
                 img_findings = as_text(analysis_result.get("findings"))
+                if img_category == "HEMATOLOGY" and not domain_conflict:
+                    img_morphology = analysis_result.get("morphology", {})
                 img_parasite_stage = analysis_result.get("parasite_stage", "")
                 img_count_estimate = analysis_result.get("count_estimate", "")
 
@@ -521,6 +524,11 @@ class RAGSystem:
         eadl_meta["domain"] = domain
         if mode == "image":
             eadl_meta["domain_conflict"] = domain_conflict
+            if EADL_ENABLED and EADL_IMAGE_SHADOW and image_obj and domain == "hematology" and not domain_conflict:
+                try:
+                    eadl_meta["image_memory_shadow"] = await self.eadl.image_guide_candidates(img_morphology)
+                except (OSError, ValueError, TypeError) as exc:
+                    logger.warning("Image guide matching unavailable (%s)", type(exc).__name__)
             if VISUAL_INDEX_PATH and image_obj and domain == "hematology" and not domain_conflict:
                 from visual_index import shadow
                 eadl_meta["visual_shadow"] = await asyncio.to_thread(
@@ -534,7 +542,7 @@ class RAGSystem:
         #    مرتبط‌ترین اصلاحیه‌های متخصص برای این سوال را معنایی بازیابی و تزریق کن.
         #    توکن ثابت می‌ماند چون فقط top-K بالای آستانه می‌آید، نه همه‌ی اصلاحیه‌ها.
         try:
-            from config import EADL_ENABLED, EADL_TOP_K, EADL_SIM_THRESHOLD
+            from config import EADL_TOP_K, EADL_SIM_THRESHOLD
             if mode == "text" and intent == "DIAGNOSTIC" and EADL_ENABLED and getattr(self, "eadl_store", None) and self.eadl_store.enabled:
                 corrections = await self.eadl_store.retrieve(
                     user_query, k=EADL_TOP_K, threshold=EADL_SIM_THRESHOLD

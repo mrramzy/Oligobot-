@@ -144,6 +144,7 @@ ARVAN_EMBEDDING_MODEL = os.getenv("ARVAN_EMBEDDING_MODEL", "bge-m3")
 # امبدینگ bge-m3 آروان ذخیره می‌شوند و موقع هر سوال فقط مرتبط‌ترین‌ها (بالای آستانه)
 # به پرامپت تزریق می‌شوند تا توکن صرف‌نظر از حجم اصلاحیه‌ها ثابت بماند.
 EADL_ENABLED = os.getenv("EADL_ENABLED", "1") == "1"
+EADL_IMAGE_SHADOW = os.getenv("EADL_IMAGE_SHADOW", "0") == "1"
 EADL_INDEX_PATH = os.getenv("EADL_INDEX_PATH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "eadl_index"))
 # حداکثر تعداد اصلاحیه‌ی تزریقی به ازای هر سوال
 EADL_TOP_K = _env_int("EADL_TOP_K", 3)

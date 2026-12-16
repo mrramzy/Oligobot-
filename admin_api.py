@@ -145,6 +145,12 @@ async def review_details(case_id: str, admin_id: int = Depends(get_admin)):
         if isinstance(labels, list):
             details["visual_labels"] = [label for label in labels[:5] if label in VISUAL_LABELS]
         details["visual_review"] = bool(meta.get("visual_review"))
+        memory = meta.get("image_memory_shadow")
+        if isinstance(memory, dict) and type(memory.get("matches")) is int:
+            details["image_memory_shadow"] = {
+                "matches": memory["matches"],
+                "conflicting": memory.get("conflicting") is True,
+            }
     return details
 
 

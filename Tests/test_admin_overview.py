@@ -84,6 +84,7 @@ def test_image_review_detail_filters_visual_metadata(dashboard):
     cases = json.loads(path.read_text())
     cases["a"]["meta"] = {
         "case_type": "IMAGE", "visual_review": True,
+        "image_memory_shadow": {"matches": 2, "conflicting": True, "note": "private location"},
         "visual_shadow": {"labels": ["neutrophil", "private location", "monocyte"],
                           "source": "private location"}
     }
@@ -91,4 +92,5 @@ def test_image_review_detail_filters_visual_metadata(dashboard):
     response = client.get("/api/reviews/a?admin_id=900")
     assert response.json()["visual_labels"] == ["neutrophil", "monocyte"]
     assert response.json()["visual_review"] is True
+    assert response.json()["image_memory_shadow"] == {"matches": 2, "conflicting": True}
     assert "private location" not in response.text

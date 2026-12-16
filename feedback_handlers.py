@@ -196,9 +196,13 @@ async def handle_eadl_callback(update: Update, context: ContextTypes.DEFAULT_TYP
             [InlineKeyboardButton("🔙 بازگشت به لیست", callback_data="eadl:refresh")]
         ]
         proposal = next(iter(case.get("reviews", {}).values()), {}).get("comment", "")
-        if proposal and len(details) + len(proposal) < 3900:
-            details += "\n\nاصلاحیهٔ پیشنهادی:\n" + proposal
-            keyboard.insert(0, [InlineKeyboardButton("تأیید همین اصلاحیه", callback_data=f"eadl:act:{case_id}:ENDORSE")])
+        if proposal:
+            proposal_text = "\n\nاصلاحیهٔ پیشنهادی:\n" + proposal
+            remaining = 3900 - len(proposal_text.encode("utf-16-le")) // 2
+            if remaining > 250:
+                summary = details.encode("utf-16-le")[:2 * remaining].decode("utf-16-le", errors="ignore")
+                details = summary + proposal_text
+                keyboard.insert(0, [InlineKeyboardButton("تأیید همین اصلاحیه", callback_data=f"eadl:act:{case_id}:ENDORSE")])
         await query.edit_message_text(details, reply_markup=InlineKeyboardMarkup(keyboard))
 
     elif action == "comment":
@@ -207,7 +211,18 @@ async def handle_eadl_callback(update: Update, context: ContextTypes.DEFAULT_TYP
         context.user_data["eadl_comment_case_id"] = case_id
         context.user_data["eadl_comment_msg_id"] = query.message.message_id # Save msg_id to close it later
         
-        await query.edit_message_text(f"📝 **ثبت اصلاحیه برای کیس {case_id}**\n\nلطفاً تشخیص صحیح یا نکته آموزشی خود را تایپ کنید:", parse_mode=ParseMode.MARKDOWN)
+        case = await eadl.get_case(case_id)
+        message = f"ثبت اصلاحیه برای کیس {case_id}\n\nتشخیص صحیح یا نکتهٔ آموزشی را بنویسید."
+        if case and case.get("domain") == "hematology" and case.get("meta", {}).get("case_type") == "IMAGE":
+            from eadl_image_memory import FEATURES
+            message += (
+                "\n\nبرای آزمایش حافظهٔ تصویری، می‌توانید شرط و نکته را در قالب زیر بفرستید. "
+                "شرط‌ها را فقط بر اساس یافته‌هایی بنویسید که خودتان تأیید کرده‌اید.\n"
+                '{"requires":{"nuclear_shape":"bilobed","granules":"coarse_orange_red"},'
+                '"guidance":"نکتهٔ عمومی بدون اطلاعات کیس"}\n'
+                + "\n".join(f"{field} = {', '.join(values)}" for field, values in FEATURES.items())
+            )
+        await query.edit_message_text(message)
 
     elif action == "act":
         case_id = parts[2]

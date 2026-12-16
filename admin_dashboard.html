@@ -1260,6 +1260,11 @@
                 c.visual_labels.join(" · ")) +
               "</details>"
             : "") +
+          (c.image_memory_shadow
+            ? info(t("اصلاحیه‌های تصویری منطبق در حالت آزمایشی", "Matching image guides in pilot"),
+                String(c.image_memory_shadow.matches) + (c.image_memory_shadow.conflicting
+                  ? " · " + t("راهنماهای متفاوت", "Different guidance") : ""))
+            : "") +
           Object.entries(c.reviews || {})
             .map(([uid, v]) =>
               info(esc(uid) + " · " + esc(v.verdict), v.comment),

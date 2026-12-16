@@ -9,13 +9,15 @@ import io
 import base64
 
 from config import (
-    MODEL_NAME, OPENAI_API_KEY, SPECIALIZED_PROMPTS, AVAILABLE_MODELS, ROUTER
+    MODEL_NAME, OPENAI_API_KEY, SPECIALIZED_PROMPTS, AVAILABLE_MODELS, ROUTER,
+    EADL_ENABLED, EADL_IMAGE_SHADOW
 )
 from ai_models import (
     _active_profile, _profile_uses_openai_compat, _openai_compat_client,
     _image_to_data_url, _gemini_client, _gemini_generate
 )
 from retry_utils import openai_retry, gemini_retry
+from eadl_image_memory import OBSERVATION_INSTRUCTION, observations
 
 # Compact domain prompts — keep under 150 tokens each
 _DOMAIN_PROMPTS = {
@@ -67,6 +69,9 @@ async def analyze_image_for_rag(image_data, expected_category: str = None) -> di
     """Analyze medical image and return category + keywords + findings."""
     try:
         prompt = _build_vision_prompt(expected_category)
+        collect_morphology = EADL_ENABLED and EADL_IMAGE_SHADOW and expected_category in (None, "HEMATOLOGY")
+        if collect_morphology:
+            prompt += OBSERVATION_INSTRUCTION
         active_model = ROUTER["vision"]
 
         if active_model == "openai":
@@ -84,7 +89,7 @@ async def analyze_image_for_rag(image_data, expected_category: str = None) -> di
                             {"type": "text", "text": prompt},
                             {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{img_base64}"}}
                         ]}],
-                        temperature=0.0, max_tokens=200
+                        temperature=0.0, max_tokens=350 if collect_morphology else 200
                     )
                 )
             response = await _call_openai()
@@ -103,7 +108,7 @@ async def analyze_image_for_rag(image_data, expected_category: str = None) -> di
                         {"type": "text", "text": prompt},
                         {"type": "image_url", "image_url": {"url": _image_to_data_url(image_data)}}
                     ]}],
-                    temperature=0.0, max_tokens=200
+                    temperature=0.0, max_tokens=350 if collect_morphology else 200
                 )
             )
             text = response.choices[0].message.content.strip()
@@ -132,6 +137,8 @@ async def analyze_image_for_rag(image_data, expected_category: str = None) -> di
 
         return {
             "category": category,
+            **({"morphology": observations(data.get("morphology"))}
+               if collect_morphology and category == "HEMATOLOGY" else {}),
             "keywords": str(data.get("keywords", "")),
             "findings": str(data.get("findings", "")),
             "parasite_stage": str(data.get("parasite_stage", "")),

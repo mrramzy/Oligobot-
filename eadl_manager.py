@@ -226,6 +226,16 @@ class EADLManager:
             await self._save_data(cases, self.cases_path)
             return new_id
 
+    async def image_guide_candidates(self, observed: Dict) -> Dict:
+        from config import EADL_MIN_CONSENSUS
+        from eadl_image_memory import match_reviewed_guides, observations
+
+        if len(observations(observed)) < 2:
+            return {"matches": 0, "conflicting": False}
+        cases = await asyncio.to_thread(self._load_json, self.cases_path, {})
+        return match_reviewed_guides(cases.values() if isinstance(cases, dict) else (),
+                                     observed, EADL_MIN_CONSENSUS)
+
     async def get_case(self, case_id: str) -> Dict:
         all_cases = await asyncio.to_thread(self._load_json, self.cases_path, {})
         return all_cases.get(case_id)

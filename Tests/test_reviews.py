@@ -104,3 +104,17 @@ async def test_visual_priority_respects_existing_votes(manager):
     assert [c["id"] for c in await manager.get_pending_cases(101)] == [normal]
     assert (await manager.get_pending_cases(102))[0]["id"] == flagged
     manager.semantic_store.add_correction.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_reviewed_image_candidates_follow_case_lifecycle(manager):
+    import json
+
+    observed = {"nuclear_shape": "bilobed", "granules": "coarse_orange_red"}
+    cid = await submit(manager, "IMAGE")
+    guide = json.dumps({"requires": observed, "guidance": "Verify granule staining."})
+    assert await manager.resolve_case(cid, 101, "CORRECT", guide) == "PENDING"
+    assert (await manager.image_guide_candidates(observed))["matches"] == 0
+    assert await manager.resolve_case(cid, 102, "ENDORSE") == "REVIEWED"
+    assert await manager.image_guide_candidates(observed) == {"matches": 1, "conflicting": False}
+    manager.semantic_store.add_correction.assert_not_awaited()
