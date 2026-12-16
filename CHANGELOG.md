@@ -1,3 +1,9 @@
+## 10.5 — Full laptop index and Telegram trial
+
+- Added a repeatable 20-query FAISS/BM25 benchmark, honored FAISS_BRAIN_PATH, filtered zero-score votes, preserved the dense leader, and reused stored vectors for candidate grouping. Replaced the startup embedding request with real-query validation.
+- The laptop returned a target term in the first five results for 19/20 queries. A single controlled admin trigger reached Telegram delivery in 13.39 s after retry. See [methods, previous timeout and limits](docs/FAISS-105.fa.md).
+- Verified private backups, 74 suite tests and the separate offline FAISS integration test. Restore the retrieval behavior by reverting 6c6a421, 2f0411f and dfbc203 in that order. No index rebuild required.
+
 ## 10.5 — Live WebApp exercise
 
 - Apply text specialty routing and the configured private PSL override in WebApp chat.
