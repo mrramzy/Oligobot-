@@ -32,7 +32,7 @@ from logging_config import setup_logging, get_logger # CORRECT IMPORT
 # ✅ ALL ORIGINAL AI, SEARCH, AND UTILITY MODULES ARE RESTORED.
 from ai_models import generate_response, generate_response_stream, refine_search_query, analyze_image_for_rag
 from embeddings import MyGoogleEmbeddings, LocalEmbeddings, get_rag_embeddings
-from async_rag_search import async_text_search
+from async_rag_search import async_text_search, knowledge_base_orchestrator
 from utils import detect_clinical_domain, get_time_prompt_hint
 from config import ROUTER, RERANKER_MODEL, EMBEDDING_MODEL # Import main heavy model & Reranker
 from key_manager import KeyManager # ✅ Key Rotation Manager
@@ -206,10 +206,11 @@ class RAGSystem:
             doc_contents = [d.get('content', '') or d.get('page_content', '') for d in doc_list]
             
             try:
-                doc_embeddings = np.asarray(
-                    await asyncio.to_thread(embedding_model.embed_documents, doc_contents),
-                    dtype=float,
-                )
+                stored = getattr(knowledge_base_orchestrator.provider, "stored_embeddings", None)
+                vectors = stored(doc_contents) if provider_key == "FAISS" and stored else None
+                if vectors is None:
+                    vectors = await asyncio.to_thread(embedding_model.embed_documents, doc_contents)
+                doc_embeddings = np.asarray(vectors, dtype=float)
                 if (doc_embeddings.ndim != 2 or doc_embeddings.shape[0] != len(doc_list)
                         or not np.isfinite(doc_embeddings).all()):
                     raise ValueError("Invalid embedding batch for candidate grouping")

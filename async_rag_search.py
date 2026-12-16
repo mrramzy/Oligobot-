@@ -313,7 +313,15 @@ class FaissKnowledgeProvider(KnowledgeBaseProvider):
                 allow_dangerous_deserialization=True
             )
             
-            # Check the actual query vector at search time, without a paid startup probe.
+            # Flat indexes retain the original document embeddings, including
+            # those for passages rediscovered by the lexical retrievers.
+            self.rows_by_content = {}
+            if type(self.vectorstore.index).__name__ in {"IndexFlatL2", "IndexFlatIP", "IndexFlat"}:
+                for row, key in self.vectorstore.index_to_docstore_id.items():
+                    doc = self.vectorstore.docstore.search(key)
+                    if hasattr(doc, "page_content"):
+                        self.rows_by_content.setdefault(doc.page_content, row)
+
             # 🔍 HYBRID SEARCH: Load BM25 Retrievers
             # -------------------------------------------------------
             self.bm25_retrievers = self._load_bm25_retrievers()
@@ -325,6 +333,13 @@ class FaissKnowledgeProvider(KnowledgeBaseProvider):
             logger.error(f"❌ Failed to initialize FAISS: {e}")
             raise
     
+    def stored_embeddings(self, contents):
+        """Return aligned vectors only when every passage is available locally."""
+        if not all(text in self.rows_by_content for text in contents):
+            return None
+        rows = np.asarray([self.rows_by_content[text] for text in contents], dtype=np.int64)
+        return self.vectorstore.index.reconstruct_batch(rows)
+
     def _load_bm25_retrievers(self) -> List[Any]:
         """Scans for BM25 retrievers in the index directory (brain_index)."""
         retrievers = []
@@ -413,11 +428,17 @@ class FaissKnowledgeProvider(KnowledgeBaseProvider):
                 for ranks in (vector_ranks, keyword_ranks)
                 if content in ranks
             )
-        return sorted(
+        # Keep the strongest dense match in the candidate set even when
+        # several weaker matches also happen to share a keyword.
+        ranked = sorted(
             results_by_content.values(),
             key=lambda result: result["hybrid_score"],
             reverse=True,
-        )[:k]
+        )
+        if vector_results:
+            strongest = results_by_content[vector_results[0][0].page_content]
+            ranked = [strongest] + [item for item in ranked if item is not strongest]
+        return ranked[:k]
 
     def get_metadata(self) -> Dict[str, Any]:
         return {
