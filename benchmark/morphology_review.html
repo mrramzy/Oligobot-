@@ -22,6 +22,7 @@
 <main>
   <h1>داوری مورفولوژی الیگوبات</h1>
   <p>برای سلول سفید مرکزی، هر سه ویژگی را از روی تصویر ثبت کنید. در صورت نامشخص بودن، «نامشخص» را انتخاب کنید. اگر ویژگی دیده می‌شود اما در گزینه‌ها نیست، «خارج از گزینه‌ها» را انتخاب کنید و ویژگی دیده‌شده را کوتاه بنویسید.</p>
+  <p id="class-hints" hidden>نام رده در کنار بعضی گزینه‌ها راهنمای انتخاب است. گزینه را بر اساس چیزی که در تصویر می‌بینید انتخاب کنید.</p>
   <article>
     <p id="progress" aria-live="polite"></p>
     <img id="image" alt="تصویر لام خون برای داوری">
@@ -42,27 +43,34 @@
     coarse_orange_red:"درشت نارنجی‌ـ‌قرمز", dense_dark_purple:"متراکم بنفش تیره",
     fine_pale:"ریز و کم‌رنگ", narrow_blue_rim:"حاشیهٔ آبی باریک",
     abundant_gray_blue:"فراوان خاکستری‌ـ‌آبی", other:"خارج از گزینه‌ها",
-    unknown:"نامشخص", obscured:"پوشیده و قابل ارزیابی نیست",
-    multilobed_neutrophil:"چندلوبه با پل‌های باریک و کروماتین درشت",
-    bilobed_eosinophil:"دولوبه با پل کروماتینی",
-    round_clumped_lymphocyte:"گرد با کروماتین متراکم",
-    obscured_lobulated_basophil:"طرح لوبولهٔ نسبی، بخشی زیر گرانول‌های تیره",
-    indented_kidney_horseshoe_monocyte:"فرورفته، کلیوی یا نعل‌اسبی با کروماتین باز",
-    convoluted_lacy_monocyte:"چین‌خورده با کروماتین توری",
-    round_indented_reactive_lymphocyte:"گرد یا کمی فرورفته با کروماتین بازتر",
-    fine_pale_neutrophilic:"ریز و کم‌رنگ، صورتی تا قهوه‌ای روشن",
-    coarse_orange_red_eosinophilic:"درشت، یکنواخت و نارنجی‌ـ‌قرمز",
-    dense_dark_purple_basophilic:"درشت و متراکم، بنفش‌ـ‌سیاه",
-    agranular:"گرانول واضح دیده نمی‌شود",
-    azurophilic_fine_monocytic:"ریز و غبارآلود، قرمز‌ـ‌ارغوانی",
-    azurophilic_coarse_lymphocytic:"چند گرانول درشت‌تر قرمز‌ـ‌ارغوانی",
-    toxic_prominent_granulation:"گرانول‌های آزروفیلیک پررنگ و برجسته",
-    abundant_gray_blue_ground_glass:"فراوان خاکستری‌ـ‌آبی با نمای مات",
-    moderate_pale_blue_scalloped:"آبی کم‌رنگ و متوسط، با حاشیهٔ فرورفته",
-    abundant_vacuolated_blebbing:"فراوان خاکستری‌ـ‌آبی همراه با واکوئل یا زائدهٔ حاشیه‌ای",
-    colorless_pale_pink:"بی‌رنگ تا صورتی بسیار کم‌رنگ",
-    deep_basophilic_perinuclear_halo:"آبی پررنگ با هالهٔ روشن دور هسته"
+    unknown:"نامشخص", obscured:"پوشیده و قابل ارزیابی نیست"
   };
+  const matureWords = {
+    "nuclear_shape": "شکل و الگوی هسته",
+    "granules": "گرانول‌ها",
+    "cytoplasm": "سیتوپلاسم",
+    "multilobed_neutrophil": "چندلوبه / سگمانته با رشته ظریف و کروماتین درشت (رده میلوئیدی)",
+    "bilobed_eosinophil": "دولوبه متصل با پل کروماتینی و رنگ‌پذیری ملایم‌تر (الگوی ائوزینوفیل)",
+    "round_clumped_lymphocyte": "گرد با بلوک‌های کروماتین متراکم و حاشیه سایه‌دار (الگوی لنفوسیت بالغ)",
+    "obscured_lobulated_basophil": "لوبوله ولی مبهم یا پوشیده زیر گرانول‌های تیره (الگوی بازوفیل)",
+    "indented_kidney_horseshoe_monocyte": "فرورفته / کلیوی یا نعل‌اسبی با کروماتین باز و ظریف (الگوی مونوسیتی)",
+    "convoluted_lacy_monocyte": "چین‌خورده / پیچ‌درپیچ با کروماتین توری و کم‌تراکم (الگوی مونوسیتی)",
+    "round_indented_reactive_lymphocyte": "گرد یا کمی فرورفته با کروماتین بازتر (الگوی لنفوسیت بزرگ/واکنشی)",
+    "fine_pale_neutrophilic": "ریز و کم‌رنگ صورتی تا قهوه‌ای روشن (گرانول نوتروفیلی)",
+    "coarse_orange_red_eosinophilic": "درشت، گرد، یکنواخت و قرمز-نارنجی (گرانول ائوزینوفیلی)",
+    "dense_dark_purple_basophilic": "درشت، متراکم و بنفش-سیاه متاکروماتیک (گرانول بازوفیلی)",
+    "agranular": "فاقد گرانول واضح (آگرانولار)",
+    "azurophilic_fine_monocytic": "آزروفیلیک بسیار ریز و غبارآلود قرمز-ارغوانی (الگوی مونوسیتی)",
+    "azurophilic_coarse_lymphocytic": "تعدادی گرانول آزروفیلیک درشت‌تر قرمز-ارغوانی (الگوی لنفوسیتی)",
+    "toxic_prominent_granulation": "گرانول‌های آزروفیلیک پررنگ و برجسته (گرانولاسیون سمی/واکنشی)",
+    "narrow_blue_rim": "حاشیهٔ آبی باریک (نسبت N:C بالا)",
+    "abundant_gray_blue_ground_glass": "فراوان خاکستری‌ـ‌آبی با نمای مات / شیشه‌ای (ground-glass)",
+    "moderate_pale_blue_scalloped": "آبی کمرنگ متوسط، گاهی فرورفته در مجاورت RBCها",
+    "abundant_vacuolated_blebbing": "فراوان خاکستری‌ـ‌آبی همراه با واکوئل یا زائده حاشیه‌ای (blebbing)",
+    "colorless_pale_pink": "بی‌رنگ تا صورتی بسیار کمرنگ (زمینه گرانولوسیتی)",
+    "deep_basophilic_perinuclear_halo": "آبی پررنگ (بازوفیلیک) با هاله روشن اطراف هسته"
+  };
+  if (schema === "mature-v3") Object.assign(words, matureWords);
   const byId = id => document.getElementById(id);
   const answers = Object.fromEntries(cases.map(c => [c.id, {}]));
   let index = 0;
@@ -126,6 +134,7 @@
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
+  byId("class-hints").hidden = schema !== "mature-v3";
   show();
 </script>
 </html>

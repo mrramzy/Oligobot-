@@ -98,6 +98,8 @@ def test_mature_packet_options_are_scorable_and_exclude_precursors():
     page = packet({"example": Image.new("RGB", (8, 8))}, schema="mature-v3")
     assert '"schema": "mature-v3"' in page and '"obscured"' in page
     assert "round_oval_myeloid_precursor" not in page
+    assert "(الگوی ائوزینوفیل)" in page
+    assert "(الگوی لنفوسیت بالغ)" in page
     result = score({"x": {"nuclear_shape": "bilobed"}},
                    {"x": {"nuclear_shape": "obscured", "granules": "unknown", "cytoplasm": "other"}},
                    schema="mature-v3")
