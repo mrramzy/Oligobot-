@@ -9,9 +9,41 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
-from eadl_image_memory import FEATURES, observations
+from eadl_image_memory import FEATURES, observations, parse_guide
 
 REVIEW_OPTIONS = {field: (*values, "other", "unknown") for field, values in FEATURES.items()}
+
+# v3 options can include multiple observations. Only the component present in the
+# original model vocabulary is comparable. None means no direct projection.
+MATURE_V3 = {
+    "nuclear_shape": {
+        "multilobed_neutrophil": "multilobed",
+        "bilobed_eosinophil": "bilobed",
+        "round_clumped_lymphocyte": "round",
+        "obscured_lobulated_basophil": None,
+        "indented_kidney_horseshoe_monocyte": None,
+        "convoluted_lacy_monocyte": None,
+        "round_indented_reactive_lymphocyte": None,
+    },
+    "granules": {
+        "fine_pale_neutrophilic": "fine_pale",
+        "coarse_orange_red_eosinophilic": "coarse_orange_red",
+        "dense_dark_purple_basophilic": "dense_dark_purple",
+        "agranular": None,
+        "azurophilic_fine_monocytic": None,
+        "azurophilic_coarse_lymphocytic": None,
+        "toxic_prominent_granulation": None,
+    },
+    "cytoplasm": {
+        "narrow_blue_rim": "narrow_blue_rim",
+        "abundant_gray_blue_ground_glass": "abundant_gray_blue",
+        "moderate_pale_blue_scalloped": None,
+        "abundant_vacuolated_blebbing": None,
+        "colorless_pale_pink": None,
+        "deep_basophilic_perinuclear_halo": None,
+    },
+}
+
 
 
 def images(root):
@@ -45,43 +77,80 @@ def packet(cases):
     return template.replace("__REVIEW_DATA__", json.dumps({"cases": rows, "options": REVIEW_OPTIONS}))
 
 
-def score(model, first, second=None):
-    """Count agreement on known features, keeping missing and contested fields separate."""
+def validate_review(label, options):
+    if not isinstance(label, dict) or set(label) - {"notes"} != set(FEATURES) or any(
+            label[f] not in options[f] for f in FEATURES):
+        raise ValueError("Each review needs one valid annotation per feature in the selected form schema")
+    notes = label.get("notes", {})
+    if not isinstance(notes, dict) or any(
+            field not in FEATURES or label[field] != "other"
+            or not isinstance(note, str) or not 1 <= len(note.strip()) <= 160
+            for field, note in notes.items()):
+        raise ValueError("Notes must describe features marked outside the options")
+
+
+def score(model, first, second=None, *, schema="legacy", guide=None):
+    """Compare mature morphology and optionally replay a guide against human annotations."""
+    if schema not in {"legacy", "mature-v3"}:
+        raise ValueError("Unrecognized review schema")
     if set(model) != set(first) or (second is not None and set(model) != set(second)):
         raise ValueError("Files must include exactly the same case IDs")
+    if guide is not None and (parsed := parse_guide(guide)) is None:
+        raise ValueError("Guide must contain valid requires and guidance fields")
+    mature = schema == "mature-v3"
+    options = {f: (*mapping, "unknown", "other") for f, mapping in MATURE_V3.items()} if mature else REVIEW_OPTIONS
     report = {field: dict(agreed=0, wrong=0, model_unknown=0, expert_unknown=0,
                           reviewer_disagreement=0, outside_vocabulary=0) for field in FEATURES}
+    if mature:
+        for counts in report.values():
+            counts["not_projectable"] = 0
     findings = {}
+    guide_report = {k: dict.fromkeys(("supported", "contradicted", "indeterminate"), 0)
+                    for k in ("model_match", "model_no_match")}
     for case_id, output in model.items():
         labels = [first[case_id]] if second is None else [first[case_id], second[case_id]]
         for label in labels:
-            if not isinstance(label, dict) or set(label) - {"notes"} != set(FEATURES) or any(
-                    label[f] not in REVIEW_OPTIONS[f] for f in FEATURES):
-                raise ValueError("Each review needs one valid annotation per feature")
-            notes = label.get("notes", {})
-            if not isinstance(notes, dict) or any(
-                    field not in FEATURES or label[field] != "other"
-                    or not isinstance(note, str) or not 1 <= len(note.strip()) <= 160
-                    for field, note in notes.items()):
-                raise ValueError("Notes must describe features marked outside the options")
+            validate_review(label, options)
         predicted = observations(output)
+        comparable = {}
         for field in FEATURES:
             reference = labels[0][field]
+            projected = MATURE_V3[field].get(reference) if mature else reference
             if any(label[field] != reference for label in labels[1:]):
                 result = "reviewer_disagreement"
             elif reference == "unknown":
                 result = "expert_unknown"
             elif reference == "other":
                 result = "outside_vocabulary"
-            elif field not in predicted:
-                result = "model_unknown"
+            elif projected is None:
+                result = "not_projectable"
             else:
-                result = "agreed" if predicted[field] == reference else "wrong"
+                comparable[field] = projected
+                if field not in predicted:
+                    result = "model_unknown"
+                else:
+                    result = "agreed" if predicted[field] == projected else "wrong"
             report[field][result] += 1
             if result != "agreed":
                 findings.setdefault(case_id, {})[field] = result
-    return {"cases": len(model), "reviewers": 2 if second is not None else 1,
-            "features": report, "case_flags": findings}
+        if guide is not None:
+            required, _ = parsed
+            matched = required.items() <= predicted.items()
+            if required.items() <= comparable.items():
+                verdict = "supported"
+            elif any(field in comparable and comparable[field] != value for field, value in required.items()):
+                verdict = "contradicted"
+            else:
+                verdict = "indeterminate"
+            guide_report["model_match" if matched else "model_no_match"][verdict] += 1
+    result = {"cases": len(model), "reviewers": 2 if second is not None else 1,
+              "features": report, "case_flags": findings}
+    if mature:
+        result["schema"] = schema
+        result["comparable_features"] = sum(v["agreed"] + v["wrong"] + v["model_unknown"] for v in report.values())
+    if guide is not None:
+        result["guide_replay"] = guide_report
+    return result
 
 
 async def predict(cases):
@@ -113,12 +182,16 @@ def main():
     compare.add_argument("model", type=Path)
     compare.add_argument("review", type=Path)
     compare.add_argument("--second-review", type=Path)
+    compare.add_argument("--schema", choices=("legacy", "mature-v3"), default="legacy")
+    compare.add_argument("--guide", type=Path, help="Replay a structured image guide using a private fixture")
     args = parser.parse_args()
     if args.command == "score":
         def read(path):
             return json.loads(path.read_text(encoding="utf-8"))
         second = read(args.second_review) if args.second_review else None
-        print(json.dumps(score(read(args.model), read(args.review), second), indent=2))
+        guide = args.guide.read_text(encoding="utf-8") if args.guide else None
+        print(json.dumps(score(read(args.model), read(args.review), second,
+                               schema=args.schema, guide=guide), indent=2))
     else:
         cases = images(args.val)
         if args.output.exists():

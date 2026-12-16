@@ -52,3 +52,43 @@ def test_review_notes_are_backward_compatible_and_not_exposed_by_score():
     reviewed["x"]["notes"]["cytoplasm"] = "unexpected"
     with pytest.raises(ValueError, match="outside the options"):
         score(model, reviewed)
+
+
+def test_mature_v3_projects_only_comparable_fields():
+    review = {"x": {"nuclear_shape": "obscured_lobulated_basophil",
+                    "granules": "dense_dark_purple_basophilic",
+                    "cytoplasm": "colorless_pale_pink"}}
+    result = score({"x": {"nuclear_shape": "bilobed",
+                          "granules": "dense_dark_purple"}},
+                   review, schema="mature-v3")
+    assert result["comparable_features"] == 1
+    assert result["features"]["granules"]["agreed"] == 1
+    assert result["features"]["nuclear_shape"]["not_projectable"] == 1
+    assert result["features"]["cytoplasm"]["not_projectable"] == 1
+    with pytest.raises(ValueError, match="selected form schema"):
+        score({"x": {}}, review)
+    review["x"]["nuclear_shape"] = "round_oval_myeloid_precursor"
+    with pytest.raises(ValueError, match="selected form schema"):
+        score({"x": {}}, review, schema="mature-v3")
+
+
+def test_guide_replay_keeps_contradiction_separate_from_indeterminate():
+    model = {key: {"nuclear_shape": "bilobed", "granules": "coarse_orange_red"}
+             for key in ("x", "y", "z")}
+    review = {key: {"nuclear_shape": "bilobed_eosinophil",
+                    "granules": granules, "cytoplasm": "unknown"}
+              for key, granules in (("x", "coarse_orange_red_eosinophilic"),
+                                    ("y", "fine_pale_neutrophilic"),
+                                    ("z", "agranular"))}
+    guide = ('{"requires":{"nuclear_shape":"bilobed","granules":"coarse_orange_red"},'
+             '"guidance":"Check the observed granules."}')
+    result = score(model, review, schema="mature-v3", guide=guide)
+    assert result["guide_replay"]["model_match"] == {
+        "supported": 1, "contradicted": 1, "indeterminate": 1,
+    }
+    assert "Check the observed granules" not in str(result)
+    model["x"] = {}
+    result = score(model, review, schema="mature-v3", guide=guide)
+    assert result["guide_replay"]["model_no_match"]["supported"] == 1
+    with pytest.raises(ValueError, match="Guide must contain"):
+        score(model, review, schema="mature-v3", guide="free text")
