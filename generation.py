@@ -3,8 +3,6 @@
 Generation - Response generation (sync and streaming) for multiple LLM backends.
 """
 import asyncio
-import io
-import base64
 from typing import AsyncGenerator
 
 from PIL import Image
@@ -46,11 +44,7 @@ async def generate_response(user_id: int, api_payload: list, admin_id: int, mode
 
                 if any(isinstance(part, Image.Image) for part in api_payload):
                     text_prompt = api_payload[0]
-                    image_obj = api_payload[1]
-
-                    buffered = io.BytesIO()
-                    image_obj.save(buffered, format="PNG")
-                    img_base64 = base64.b64encode(buffered.getvalue()).decode()
+                    images = [part for part in api_payload if isinstance(part, Image.Image)]
 
                     response = await asyncio.to_thread(
                         lambda: client.chat.completions.create(
@@ -59,7 +53,8 @@ async def generate_response(user_id: int, api_payload: list, admin_id: int, mode
                                 "role": "user",
                                 "content": [
                                     {"type": "text", "text": text_prompt},
-                                    {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{img_base64}"}}
+                                    *({"type": "image_url", "image_url": {"url": _image_to_data_url(img)}}
+                                      for img in images),
                                 ]
                             }],
                             temperature=0.7,
@@ -126,12 +121,13 @@ async def generate_response(user_id: int, api_payload: list, admin_id: int, mode
 
                 if is_vision:
                     text_prompt = api_payload[0]
-                    image_obj = next(p for p in api_payload if isinstance(p, Image.Image))
+                    images = [part for part in api_payload if isinstance(part, Image.Image)]
                     messages_payload = [{
                         "role": "user",
                         "content": [
                             {"type": "text", "text": text_prompt},
-                            {"type": "image_url", "image_url": {"url": _image_to_data_url(image_obj)}},
+                            *({"type": "image_url", "image_url": {"url": _image_to_data_url(img)}}
+                              for img in images),
                         ],
                     }]
                 else:

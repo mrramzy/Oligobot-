@@ -317,4 +317,6 @@ HEMATOLOGY_ATLAS = os.getenv("HEMATOLOGY_ATLAS", os.path.join(
     BASE_DIR, "knowledge_base", "Clinical Hematology Atlas", "chunks.jsonl"))
 
 RERANKER_ENABLED = os.getenv("RERANKER_ENABLED", "1") == "1"
+HEMATOLOGY_VISUAL_MANIFEST = os.getenv("HEMATOLOGY_VISUAL_MANIFEST", "")
+HEMATOLOGY_VISUAL_IMAGES = os.getenv("HEMATOLOGY_VISUAL_IMAGES", "")
 VISUAL_INDEX_PATH = os.getenv("VISUAL_INDEX_PATH", "")  # Opt-in, shadow retrieval only

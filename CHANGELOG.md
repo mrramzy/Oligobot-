@@ -1,3 +1,9 @@
+## 10.5 — Experimental morphology atlas comparison
+
+- I generated a private review catalog of 216 atlas caption records on the laptop. 190 had a corresponding image. None were automatically promoted to reviewed evidence.
+- I added structured clinical image observations and an opt-in comparison image for reviewed peripheral-blood specimens. The experimental manifest and image path must be configured explicitly. No model training or EADL update was performed.
+- I added a three-arm evaluation and verified 102 automated tests plus an isolated shared RAG payload check. Clinical accuracy and provider-side multi-image quality still require evaluation. Disable the experimental paths to omit visual examples, or revert the commit to restore the original extraction prompt.
+
 ## 10.5 — Abnormal morphology audit queued
 
 - I recorded the next visual RAG task in the main checklist. I will compare caption retrieval with visual and textual evidence on independently reviewed normal, reactive, abnormal and leukemia-suspicious morphology.

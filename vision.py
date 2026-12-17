@@ -8,6 +8,7 @@ import json
 import io
 import base64
 
+from morphology_atlas import observations as atlas_observations, vision_prompt as atlas_vision_prompt
 from config import (
     MODEL_NAME, OPENAI_API_KEY, SPECIALIZED_PROMPTS, AVAILABLE_MODELS, ROUTER,
     EADL_ENABLED, EADL_IMAGE_SHADOW
@@ -73,6 +74,10 @@ async def analyze_image_for_rag(image_data, expected_category: str = None) -> di
         if collect_morphology:
             prompt = (hematology_vision_prompt() if expected_category == "HEMATOLOGY"
                       else extend_vision_prompt(prompt))
+        collect_atlas = expected_category in (None, "HEMATOLOGY", "DIAGNOSTIC_PROTOCOL")
+        if collect_atlas:
+            prompt += atlas_vision_prompt()
+        max_vision_tokens = (650 if collect_morphology else 480) if collect_atlas else 200
         active_model = ROUTER["vision"]
 
         if active_model == "openai":
@@ -90,7 +95,7 @@ async def analyze_image_for_rag(image_data, expected_category: str = None) -> di
                             {"type": "text", "text": prompt},
                             {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{img_base64}"}}
                         ]}],
-                        temperature=0.0, max_tokens=350 if collect_morphology else 200
+                        temperature=0.0, max_tokens=max_vision_tokens
                     )
                 )
             response = await _call_openai()
@@ -109,7 +114,7 @@ async def analyze_image_for_rag(image_data, expected_category: str = None) -> di
                         {"type": "text", "text": prompt},
                         {"type": "image_url", "image_url": {"url": _image_to_data_url(image_data)}}
                     ]}],
-                    temperature=0.0, max_tokens=350 if collect_morphology else 200
+                    temperature=0.0, max_tokens=max_vision_tokens
                 )
             )
             text = response.choices[0].message.content.strip()
@@ -140,6 +145,8 @@ async def analyze_image_for_rag(image_data, expected_category: str = None) -> di
             "category": category,
             **({"morphology": observations(data.get("morphology"))}
                if collect_morphology and category == "HEMATOLOGY" else {}),
+            **({"atlas_morphology": atlas_observations(data.get("atlas_morphology"))}
+               if collect_atlas and category == "HEMATOLOGY" else {}),
             "keywords": str(data.get("keywords", "")),
             "findings": str(data.get("findings", "")),
             "parasite_stage": str(data.get("parasite_stage", "")),

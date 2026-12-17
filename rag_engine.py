@@ -11,7 +11,8 @@ prompt loader and all original imports. The dual-mode RAG search logic.
 
 import os
 from atlas_search import COMPARE, search_atlas
-from config import HEMATOLOGY_ATLAS
+from config import HEMATOLOGY_ATLAS, HEMATOLOGY_VISUAL_MANIFEST, HEMATOLOGY_VISUAL_IMAGES
+from morphology_atlas import compare_image, comparison_text, observations as atlas_observations
 from rank_fusion import fuse_search_results
 from routing import image_domain, interleave_providers, text_domain
 import asyncio
@@ -342,6 +343,8 @@ class RAGSystem:
         img_keywords = ""
         img_findings = ""
         img_morphology = {}
+        morphology_features = {}
+        atlas_example = None
         img_parasite_stage = ""
         img_count_estimate = ""
         domain_conflict = False
@@ -376,6 +379,12 @@ class RAGSystem:
                 img_findings = as_text(analysis_result.get("findings"))
                 if img_category == "HEMATOLOGY" and not domain_conflict:
                     img_morphology = analysis_result.get("morphology", {})
+                    morphology_features = atlas_observations(analysis_result.get("atlas_morphology"))
+                    if morphology_features.get("specimen") == "peripheral_blood" and HEMATOLOGY_VISUAL_MANIFEST:
+                        atlas_example = await asyncio.to_thread(
+                            compare_image, image_obj, HEMATOLOGY_VISUAL_MANIFEST,
+                            HEMATOLOGY_VISUAL_IMAGES, morphology_features["specimen"],
+                        )
                 img_parasite_stage = analysis_result.get("parasite_stage", "")
                 img_count_estimate = analysis_result.get("count_estimate", "")
 
@@ -427,6 +436,13 @@ class RAGSystem:
                         self._rerank_documents, list(candidates.values()),
                         f"{img_category} {description}", search_queries)
                     retrieved_docs = retrieved_docs[:RAG_MAX_DOCS]
+                if atlas_example:
+                    reference, _ = atlas_example
+                    retrieved_docs = retrieved_docs[:max(0, RAG_MAX_DOCS - 1)] + [{
+                        "source": reference["source"], "page": reference["page"],
+                        "visuals": reference["figure"], "provider_source": "Visual atlas",
+                        "content": json.dumps(reference["observations"], ensure_ascii=False),
+                    }]
 
             elif mode in ["text", "document"]:
                 # Skip query refinement API for non-RAG intents (saves 2+ seconds)
@@ -685,10 +701,22 @@ class RAGSystem:
                 vision_context = "\n".join(vision_context_parts)
                 llm_chat_history.insert(1, {"role": "system", "content": vision_context})
 
+            if morphology_features:
+                llm_chat_history.append({"role": "system", "content":
+                    "Preliminary morphology observations, to recheck against the original image: "
+                    + json.dumps(morphology_features, ensure_ascii=False)})
+            if atlas_example:
+                reference, reference_image = atlas_example
+                llm_chat_history.append({"role": "system", "content":
+                    comparison_text(reference, strategy.get("show_references", True))})
+                eadl_meta["atlas_reference_id"] = reference["id"]
+
             # For image mode, flatten the text parts for multimodal input
             text_parts = [msg['content'] for msg in llm_chat_history if isinstance(msg, dict)]
             full_text_prompt = "\n\n".join(text_parts)
             api_payload = [full_text_prompt, image_obj]
+            if atlas_example:
+                api_payload.append(reference_image)
         else:
             # For text-only, pass the structured history
             api_payload = llm_chat_history
