@@ -11,6 +11,7 @@ import os
 from typing import Optional, Dict, Any
 from datetime import datetime
 import pytz
+import unicodedata
 
 
 class UserManager:
@@ -174,10 +175,27 @@ class UserManager:
     def set_career(self, user_id: int, career: str) -> bool:
         if user_id in self.data and career in self.CAREER_OPTIONS:
             self.data[user_id]["career"] = career
+            self.data[user_id].pop("custom_career", None)
             self.data[user_id]["last_update"] = datetime.now(pytz.timezone('Asia/Tehran')).isoformat()
             self.save()
             return True
         return False
+
+    def set_custom_career(self, user_id: int, value: str) -> bool:
+        value = " ".join(value.split())
+        if not 2 <= len(value) <= 60 or not any(char.isalpha() for char in value):
+            return False
+        if any(char not in " -/.‌" and unicodedata.category(char)[0] not in "LMN"
+               for char in value):
+            return False
+        if user_id not in self.data:
+            self.create_user(user_id)
+        self.data[user_id].update(career="custom", custom_career=value, career_enabled=True)
+        self.save()
+        return True
+
+    def get_custom_career(self, user_id: int) -> str:
+        return self.data.get(user_id, {}).get("custom_career", "")
 
     def get_career(self, user_id: int) -> Optional[str]:
         if user_id in self.data:
@@ -199,6 +217,9 @@ class UserManager:
         if not self.get_career_enabled(user_id):
             return ""
         career = self.get_career(user_id)
+        if career == "custom":
+            return ("Use plain language by default. The user entered a custom occupation. "
+                    "Do not assume medical training or clinical responsibilities.")
         if not career or career not in self.CAREER_OPTIONS:
             return ""
         info = self.CAREER_OPTIONS[career]
@@ -235,7 +256,9 @@ class UserManager:
         career = user.get("career")
         career_enabled = user.get("career_enabled", False)
         career_text = "Off (Generic mode)"
-        if career_enabled and career and career in self.CAREER_OPTIONS:
+        if career_enabled and career == "custom":
+            career_text = self.get_custom_career(user_id)
+        elif career_enabled and career and career in self.CAREER_OPTIONS:
             c = self.CAREER_OPTIONS[career]
             career_text = f"{c['emoji']} {c['label']} ({c['label_fa']})"
 

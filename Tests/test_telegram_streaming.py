@@ -122,3 +122,29 @@ async def test_unavailable_draft_falls_back_to_preview_without_reply_keyboard():
     incoming.reply_text.assert_awaited_once()
     assert incoming.reply_text.await_args.kwargs == {}
     assert preview.edit_text.await_args.args == (result,)
+
+
+@pytest.mark.asyncio
+async def test_older_ptb_uses_native_draft_api_and_final_quotes_user():
+    bot = SimpleNamespace(do_api_request=AsyncMock(return_value=True))
+    update = SimpleNamespace(
+        message=SimpleNamespace(reply_text=AsyncMock()),
+        effective_chat=SimpleNamespace(type="private", id=2),
+        update_id=8,
+    )
+
+    async def source():
+        yield "متن کافی برای نمایش پیش‌نویس تلگرام"
+        await asyncio.sleep(0)
+        yield " و پایان"
+
+    result = await stream_response(
+        update, source(), SimpleNamespace(sanitize_output=str),
+        SimpleNamespace(format_answer_with_citations=lambda **kw: kw["llm_response"]),
+        [], True, bot=bot, quote_reply=True,
+    )
+    bot.do_api_request.assert_awaited_once()
+    assert bot.do_api_request.await_args.args == ("sendMessageDraft",)
+    assert bot.do_api_request.await_args.kwargs["api_kwargs"]["chat_id"] == 2
+    assert update.message.reply_text.await_args.args == (result,)
+    assert update.message.reply_text.await_args.kwargs["do_quote"] is True

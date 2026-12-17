@@ -15,7 +15,6 @@ from config import (
 )
 from user_manager import UserManager
 from subscription_manager import subscription_manager
-from feedback_handlers import show_expert_dashboard
 
 logger = structlog.get_logger(__name__)
 
@@ -189,11 +188,14 @@ async def handle_support(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(text, parse_mode=ParseMode.MARKDOWN, reply_markup=MAIN_KEYBOARD)
 
 # ==================== CAREER SYSTEM ====================
+BTN_CUSTOM_CAREER = "✍️ واردکردن شغل به‌صورت دستی"
+
 CAREER_KEYBOARD = ReplyKeyboardMarkup([
     [KeyboardButton("📚 Student / دانشجو"), KeyboardButton("🔬 کارشناس آزمایشگاه")],
     [KeyboardButton("🎓 کارشناسی ارشد"), KeyboardButton("🩺 Physician / پزشک")],
     [KeyboardButton("🔎 Pathologist / پاتولوژیست"), KeyboardButton("🏥 DCLS / متخصص علوم آزمایشگاهی")],
     [KeyboardButton("🧬 PhD / دکتری"), KeyboardButton("🎓 FCLS Fellow")],
+    [KeyboardButton(BTN_CUSTOM_CAREER)],
     [KeyboardButton(BTN_BACK)]
 ], resize_keyboard=True)
 
@@ -216,21 +218,17 @@ async def handle_career(update: Update, context: ContextTypes.DEFAULT_TYPE):
     enabled = user_manager.get_career_enabled(user_id)
     career_opts = user_manager.CAREER_OPTIONS
 
-    status = "ON" if enabled else "OFF"
+    status = "فعال" if enabled else "غیرفعال"
     current_text = ""
-    if current and current in career_opts:
-        c = career_opts[current]
-        current_text = f"\n\nCurrently: {c['emoji']} {c['label']} ({c['label_fa']})"
-
-    text = (
-        f"💼 **Career Mode** (Status: {status}){current_text}\n\n"
-        "When ON, I adapt my responses to your professional level.\n"
-        "When OFF, I talk like a general assistant — no lab assumptions.\n\n"
-        "Choose your career, or toggle on/off:"
-    )
+    if current == "custom":
+        current_text = f"\nشغل ثبت‌شده: {user_manager.get_custom_career(user_id)}"
+    elif current in career_opts:
+        current_text = f"\nشغل ثبت‌شده: {career_opts[current]['label_fa']}"
+    text = (f"💼 تنظیم لحن بر اساس شغل · {status}{current_text}\n\n"
+            "شغل را از فهرست انتخاب کن یا خودت بنویس. انتخاب شغل پزشکی الزامی نیست.")
     toggle_kb = ReplyKeyboardMarkup([
         [KeyboardButton(BTN_CAREER_ON), KeyboardButton(BTN_CAREER_OFF)],
-        [KeyboardButton(BTN_CAREER_SELECT)],
+        [KeyboardButton(BTN_CAREER_SELECT), KeyboardButton(BTN_CUSTOM_CAREER)],
         [KeyboardButton(BTN_BACK)]
     ], resize_keyboard=True)
     await update.message.reply_text(text, parse_mode=ParseMode.MARKDOWN, reply_markup=toggle_kb)
@@ -252,6 +250,37 @@ async def handle_career_off(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def handle_career_select(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("Choose your career:", reply_markup=CAREER_KEYBOARD)
+
+async def handle_custom_career(update, context):
+    context.user_data["waiting_for_custom_career"] = True
+    await update.message.reply_text(
+        "عنوان شغلت رو بنویس. مثال: طراح گرافیک، برنامه‌نویس یا دانش‌آموز.",
+        reply_markup=ReplyKeyboardMarkup([[KeyboardButton(BTN_BACK)]], resize_keyboard=True),
+    )
+
+
+async def handle_custom_career_input(update, context):
+    text = update.message.text.strip()
+    if text == BTN_BACK:
+        context.user_data.pop("waiting_for_custom_career", None)
+        await update.message.reply_text("از فهرست انتخاب کن یا دوباره عنوان رو بنویس.", reply_markup=CAREER_KEYBOARD)
+        return
+    manager = context.bot_data["user_manager"]
+    if not manager.set_custom_career(update.effective_user.id, text):
+        await update.message.reply_text("یک عنوان کوتاه بین ۲ تا ۶۰ نویسه بنویس.")
+        return
+    context.user_data.pop("waiting_for_custom_career", None)
+    if context.user_data.get("onboarding_step") == "career":
+        context.user_data["onboarding_step"] = "references"
+        await update.message.reply_text(
+            "عنوان ثبت شد. منابع و صفحه‌ها در پاسخ‌ها نمایش داده بشن؟",
+            reply_markup=ReplyKeyboardMarkup([[
+                KeyboardButton("✅ بله، نمایش رفرنس"), KeyboardButton("❌ خیر، بدون رفرنس"),
+            ]], resize_keyboard=True),
+        )
+    else:
+        await update.message.reply_text("شغلت در پروفایل ثبت شد ✅", reply_markup=MAIN_KEYBOARD)
+
 
 async def handle_career_choice(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Handle career keyboard selection."""
@@ -302,12 +331,7 @@ async def handle_subscription_command(update: Update, context: ContextTypes.DEFA
     await handle_subscription(update, context)
 
 async def handle_expert_panel_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Handle old reply keyboards while reviewers transition to the web dashboard."""
-    user_id = update.effective_user.id
-    eadl = context.bot_data.get("eadl_manager")
-    if user_id not in ADMIN_USER_IDS and eadl and eadl.is_authorized(user_id):
-        await show_expert_dashboard(update, context)
-        return
+    """Refresh the keyboard if someone presses the retired EADL entry."""
     await update.message.reply_text(
         "مدیریت EADL در بخش «داوری EADL» داشبورد ادمین قرار دارد.",
         reply_markup=MAIN_KEYBOARD,

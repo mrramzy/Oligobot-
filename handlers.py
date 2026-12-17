@@ -32,7 +32,6 @@ from utils import (
     get_time_metadata,
 )
 from intent_manager import intent_manager, Intent
-from feedback_handlers import show_expert_dashboard, handle_eadl_callback
 
 from ui_handlers import (
     get_quota_info, can_user_use, send_smart_message, check_membership, send_join_request,
@@ -42,10 +41,12 @@ from ui_handlers import (
     handle_subscription_command, handle_expert_panel_btn, handle_subscription,
     handle_career, handle_career_on, handle_career_off, handle_career_select, handle_career_choice,
     CAREER_BTN_MAP, MAIN_KEYBOARD, SETTINGS_KEYBOARD, CAREER_KEYBOARD, get_webapp_inline_markup,
-    BTN_SEND_GUIDE, BTN_LOCAL_TIME, handle_send_guide, handle_timezone
+    BTN_SEND_GUIDE, BTN_LOCAL_TIME, handle_send_guide, handle_timezone,
+    BTN_CUSTOM_CAREER, handle_custom_career, handle_custom_career_input
 )
 from streaming import stream_response
-from telegram_interaction import answer_feedback, quoted_context
+from telegram_interaction import quoted_context
+from chat_smalltalk import clock_question, social_answer
 
 # Initialize the logger for this module
 logger = structlog.get_logger(__name__)
@@ -140,6 +141,7 @@ async def handle_memory_clear_command(update: Update, context: ContextTypes.DEFA
     await update.message.reply_text("🗑️ **حافظه مکالمات پاک شد.**\nاز این پس موضوعات جدید را یاد خواهم گرفت.", parse_mode=ParseMode.MARKDOWN, reply_markup=MAIN_KEYBOARD)
 
 BUTTON_HANDLERS = {
+    BTN_CUSTOM_CAREER: handle_custom_career,
     BTN_SEND_GUIDE: handle_send_guide,
     BTN_LOCAL_TIME: handle_timezone,
     BTN_NEW: handle_new_chat,
@@ -152,7 +154,6 @@ BUTTON_HANDLERS = {
     BTN_WITH_REF: handle_with_references,
     BTN_WITHOUT_REF: handle_without_references,
     BTN_BACK: handle_back,
-    BTN_EXPERT_PANEL: handle_expert_panel_btn,
     BTN_SUBSCRIPTION: handle_subscription,
     BTN_CAREER: handle_career,
     BTN_CAREER_ON: handle_career_on,
@@ -173,37 +174,12 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     log = logger.bind(user_id=user_id, text_len=len(text), update_id=update.update_id)
     log.info("handle_message.received")
 
-    # --- EADL COMMENT HANDLING (Priority Check) ---
-    # اگر کاربر در حال ثبت نظر اصلاحی برای یک کیس EADL است، این پیام به‌عنوان نظر ثبت شود.
-    if context.user_data.get("eadl_comment_case_id"):
-        case_id = context.user_data["eadl_comment_case_id"]
-        msg_id = context.user_data.get("eadl_comment_msg_id")
-        comment = text
-        eadl_manager = context.bot_data.get("eadl_manager")
-
-        # پاک‌سازی state مهم: حتی اگر خطا رخ داد، state نباید گیر کند
-        del context.user_data["eadl_comment_case_id"]
-        if "eadl_comment_msg_id" in context.user_data:
-            del context.user_data["eadl_comment_msg_id"]
-
-        if not eadl_manager:
-            await update.message.reply_text("❌ خطا: سیستم EADL در دسترس نیست.", reply_markup=MAIN_KEYBOARD)
-            return
-
-        if not eadl_manager.is_authorized(user_id):
-            await update.message.reply_text("⛔ دسترسی غیرمجاز - فقط داوران مجاز می‌توانند کیس را بررسی کنند.", reply_markup=MAIN_KEYBOARD)
-            return
-
-        try:
-            result = await eadl_manager.resolve_case(case_id, user_id, "CORRECT", comment)
-            message = {"PENDING": "اصلاحیه در انتظار تأیید مستقل است.",
-                       "REVIEWED": "بازبینی تکمیل شد.",
-                       "DISPUTED": "اختلاف ثبت شد و اصلاحیه منتشر نشد."}.get(result, "رأی تازه‌ای ثبت نشد.")
-            await update.message.reply_text(message, reply_markup=MAIN_KEYBOARD)
-        except Exception as e:
-            logger.error(f"EADL resolve error: {e}")
-            await update.message.reply_text("❌ خطا در ثبت نظر.", reply_markup=MAIN_KEYBOARD)
-        return  # ← مهم: EADL comment هیچوقت نباید به مسیر RAG بره
+    if text == BTN_EXPERT_PANEL:
+        await handle_expert_panel_btn(update, context)
+        return
+    if context.user_data.get("waiting_for_custom_career"):
+        await handle_custom_career_input(update, context)
+        return
 
     # --- ONBOARDING STATE MACHINE ---
     onboarding_step = context.user_data.get("onboarding_step")
@@ -226,6 +202,9 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         if onboarding_step == "career":
             from ui_handlers import CAREER_BTN_MAP, CAREER_KEYBOARD
+            if text == BTN_CUSTOM_CAREER:
+                await handle_custom_career(update, context)
+                return
             career = CAREER_BTN_MAP.get(text)
             if career:
                 user_manager.set_career(user_id, career)
@@ -245,7 +224,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             return
 
         if onboarding_step == "references":
-            if "بله" in text or "نمایش" in text:
+            if text.startswith("✅") or "بله" in text:
                 user_manager.set_show_references(user_id, True)
                 ref_text = "رفرنس‌ها فعال شدند"
             else:
@@ -277,6 +256,19 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await send_join_request(update)
         return
     await state_manager.async_add_verified_user(user_id)
+
+    reply = bool(update.message.reply_to_message)
+    smalltalk = social_answer(text)
+    if clock_question(text):
+        zone = user_manager.get_timezone(user_id)
+        current = get_time_metadata(tz_name=zone)
+        smalltalk = f"الان به وقت {zone} ساعت {current['time_24']} است. تاریخ امروز هم {current['date']} است."
+    if smalltalk:
+        await update.message.reply_text(smalltalk, reply_markup=MAIN_KEYBOARD,
+                                        **({"do_quote": True} if reply else {}))
+        await update_history(user_id, "user", text)
+        await update_history(user_id, "assistant", smalltalk)
+        return
 
     if not await can_user_use(user_id, context):
         access = subscription_manager.check_access(user_id)
@@ -348,28 +340,6 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     is_critique = has_strong_critique or (has_general_critique and len(user_history) >= 2 and any(m.get("role") == "assistant" for m in user_history[-4:]))
     should_enforce_protocol = not is_critique
 
-    if detected_intent == Intent.CASUAL:
-        # Check if this is a repeated greeting (user already greeted recently)
-        greeting_keywords = ["درود", "سلام", "خسته نباشید", "وقت بخیر", "شب بخیر", "صبح بخیر", "عصر بخیر"]
-        is_greeting = any(k in text for k in greeting_keywords)
-
-        if is_greeting and len(user_history) >= 2:
-            # Check if bot already greeted in last 2 messages
-            recent_bot_msgs = [m for m in user_history[-4:] if m.get("role") == "assistant"]
-            if recent_bot_msgs:
-                # Brief response for repeated greetings
-                brief_responses = [
-                    "درود دوباره 🙂",
-                    "سلام، چطور می‌تونم کمک کنم؟",
-                    "سلام دوباره 👋",
-                    "خوشحالم که برگشتی. سوالی داری؟",
-                ]
-                brief_response = random.choice(brief_responses)
-                await update.message.reply_text(brief_response, reply_markup=MAIN_KEYBOARD)
-                await update_history(user_id, "user", text)
-                await update_history(user_id, "assistant", brief_response)
-                return
-
     if detected_intent == Intent.IRRELEVANT:
         responses = [
             "من تمرکزم رو گذاشتم روی مباحث علوم آزمایشگاهی. اگر سوالی تو این حوزه داری، در خدمتم! 🔬",
@@ -421,8 +391,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 update, response_stream, InputValidator(),
                 context.bot_data["rag_system"].citation_manager,
                 retrieved_docs, show_references,
-                reply_markup=answer_feedback(user_id) if update.effective_chat.type == "private" else None,
-                bot=context.bot,
+                reply_markup=MAIN_KEYBOARD, bot=context.bot, quote_reply=reply,
             )
 
             if detected_intent == Intent.DIAGNOSTIC and eadl:
@@ -480,7 +449,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             if processing_msg:
                 await processing_msg.edit_text(cleaned, parse_mode=ParseMode.MARKDOWN)
             else:
-                await send_smart_message(update, cleaned, reply_markup=MAIN_KEYBOARD, case_id=case_id, user_id=user_id)
+                await send_smart_message(update, cleaned, reply_markup=MAIN_KEYBOARD, case_id=case_id, user_id=user_id, quote_reply=reply)
             
     except Exception as e:
         log.error("handle_message.error", error=str(e), exc_info=True)

@@ -1,3 +1,10 @@
+## 10.5 — Telegram experience corrections
+
+- I removed new chat EADL and feedback controls. Old EADL callbacks now direct users to the dashboard. Telegram client reactions remain available under the chat settings.
+- I kept a private reply attached to the user's message and included the selected quote in context. I added direct local clock answers, warmer greetings, and a custom occupation option that does not assume medical training.
+- I made draft publishing coalesce at a steady cadence. PTB 22.5 can call the native draft endpoint through its public API dispatcher. The editable-message fallback remains available.
+- I refreshed the Persian slash menu from UTF-8 source at startup and verified 99 automated checks. Actual client rendering requires a Telegram chat test. Revert this commit and restart to restore the previous controls.
+
 ## 10.5 — Telegram menus and EADL dashboard
 
 - I moved account and support navigation into the slash menu and kept three buttons on the reply keyboard.

@@ -58,9 +58,8 @@ from redis_cache import RAGCache
 # These provide specific, encapsulated functionalities.
 import handlers
 from telegram_check import stop_bot_command, version_command
-from telegram_interaction import handle_answer_vote
+from telegram_interaction import retired_chat_controls
 from telegram_menu import install_command_menu
-from feedback_handlers import handle_eadl_callback # ✅ Import Dashboard Handler
 from user_manager import UserManager
 from case_memory import CaseMemoryStore
 from key_manager import KeyManager
@@ -310,6 +309,7 @@ if __name__ == '__main__':
     app.add_handler(CommandHandler('timezone', handlers.handle_timezone))
     app.add_handler(CommandHandler('guide', handlers.handle_send_guide))
     app.add_handler(CommandHandler('settings', handlers.handle_settings))
+    app.add_handler(CommandHandler('career', handlers.handle_career))
     app.add_handler(CommandHandler('profile', handlers.handle_profile_help))
     app.add_handler(CommandHandler('quota', handlers.handle_quota))
     app.add_handler(CommandHandler('support', handlers.handle_support))
@@ -320,9 +320,7 @@ if __name__ == '__main__':
     app.add_handler(CommandHandler('subscription', handlers.handle_subscription_command))
     app.add_handler(CommandHandler('memory', handlers.handle_memory_command))
     app.add_handler(CommandHandler('memory_clear', handlers.handle_memory_clear_command))
-    # ✅ Register Feedback Callback Handler
-    app.add_handler(CallbackQueryHandler(handle_eadl_callback, pattern="^eadl:")) # ✅ Updated pattern
-    app.add_handler(CallbackQueryHandler(handle_answer_vote, pattern=r'^answer_vote:[0-9]+:(yes|no)$'))
+    app.add_handler(CallbackQueryHandler(retired_chat_controls, pattern=r"^(eadl:|answer_vote:)"))
     app.add_handler(CallbackQueryHandler(handlers.handle_callback)) # Keep original for other buttons
     app.add_handler(MessageHandler(filters.PHOTO, handlers.handle_photo))
     app.add_handler(MessageHandler(filters.Document.ALL, handlers.handle_document))

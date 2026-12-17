@@ -14,7 +14,8 @@ async def test_shutdown_command_only_in_private_admin_menu(monkeypatch):
     monkeypatch.setattr(config, "ADMIN_USER_IDS", [22])
     bot = SimpleNamespace(set_my_commands=AsyncMock())
     await install_command_menu(SimpleNamespace(bot=bot))
-    default, admin = bot.set_my_commands.await_args_list
+    default, private, admin = bot.set_my_commands.await_args_list
+    assert "stopbot" not in {item.command for item in private.args[0]}
     assert isinstance(default.kwargs["scope"], BotCommandScopeDefault)
     commands = {item.command for item in default.args[0]}
     assert {"quota", "subscription", "profile", "settings", "webapp", "support"} <= commands
