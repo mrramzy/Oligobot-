@@ -1,3 +1,10 @@
+## 10.5 — Telegram menus and EADL dashboard
+
+- I moved account and support navigation into the slash menu and kept three buttons on the reply keyboard.
+- I registered shutdown and the version check in each configured administrator's private command menu. Shutdown still requires a separate confirmation.
+- I removed the EADL entry from the ordinary chat menu and directed administrators to the existing dashboard review section. I kept the old reviewer entry working for authorized experts until web reviewer access is ready.
+- The menu scope is covered by automated tests. Revert this commit and rerun menu registration to restore the previous keyboard. Telegram command menus are server-side settings.
+
 ## 10.5 — Tiered chat memory and reply feedback
 
 - I added a local window of six recent messages for free accounts and fourteen for paid accounts and administrators. The respective 2,400 and 7,000 character budgets are input heuristics. I removed model summarization from the short-term memory path and limited background topic extraction to expanded plans.

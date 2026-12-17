@@ -59,6 +59,7 @@ from redis_cache import RAGCache
 import handlers
 from telegram_check import stop_bot_command, version_command
 from telegram_interaction import handle_answer_vote
+from telegram_menu import install_command_menu
 from feedback_handlers import handle_eadl_callback # ✅ Import Dashboard Handler
 from user_manager import UserManager
 from case_memory import CaseMemoryStore
@@ -285,7 +286,7 @@ if __name__ == '__main__':
 
     logger.info("🚀 OligoSoft Bot Server Starting...")
     
-    app = ApplicationBuilder().token(TELEGRAM_TOKEN).build()
+    app = ApplicationBuilder().token(TELEGRAM_TOKEN).post_init(install_command_menu).build()
     
     # --- FINAL: Inject Dependencies into Bot Data ---
     app.bot_data["user_manager"] = user_manager
@@ -307,6 +308,11 @@ if __name__ == '__main__':
     app.add_handler(CommandHandler('test105', version_command))
     app.add_handler(CommandHandler('stopbot', stop_bot_command))
     app.add_handler(CommandHandler('timezone', handlers.handle_timezone))
+    app.add_handler(CommandHandler('guide', handlers.handle_send_guide))
+    app.add_handler(CommandHandler('settings', handlers.handle_settings))
+    app.add_handler(CommandHandler('profile', handlers.handle_profile_help))
+    app.add_handler(CommandHandler('quota', handlers.handle_quota))
+    app.add_handler(CommandHandler('support', handlers.handle_support))
     app.add_handler(CommandHandler('webapp', handlers.handle_webapp_command))
     app.add_handler(CommandHandler('new', handlers.handle_new_command))
     app.add_handler(CommandHandler('setname', handlers.handle_setname_command))

@@ -80,7 +80,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         return
 
-    await update.message.reply_text(f"👋 درود **{name}** عزیز!", parse_mode=ParseMode.MARKDOWN, reply_markup=MAIN_KEYBOARD)
+    await update.message.reply_text(f"👋 درود **{name}** عزیز! گزینه‌های حساب و پشتیبانی در منوی / هستند.", parse_mode=ParseMode.MARKDOWN, reply_markup=MAIN_KEYBOARD)
 
 
 async def handle_webapp_command(update: Update, context: ContextTypes.DEFAULT_TYPE):

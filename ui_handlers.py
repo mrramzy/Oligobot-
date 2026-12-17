@@ -9,9 +9,9 @@ from telegram.ext import ContextTypes
 from config import (
     BTN_NEW, BTN_QUOTA, BTN_PROFILE_HELP, BTN_SETTINGS, BTN_SUPPORT,
     BTN_SET_NAME, BTN_FEEDBACK, BTN_WITH_REF, BTN_WITHOUT_REF, BTN_BACK,
-    REQUIRED_CHANNELS, ADMIN_USER_IDS, BTN_EXPERT_PANEL, BTN_SUBSCRIPTION,
+    REQUIRED_CHANNELS, ADMIN_USER_IDS, BTN_SUBSCRIPTION,
     BTN_CAREER, BTN_CAREER_ON, BTN_CAREER_OFF, BTN_CAREER_SELECT, SUPPORT_ID,
-    WEBAPP_URL, BTN_WEBAPP
+    WEBAPP_URL
 )
 from user_manager import UserManager
 from subscription_manager import subscription_manager
@@ -23,16 +23,10 @@ logger = structlog.get_logger(__name__)
 BTN_SEND_GUIDE = "📎 راهنمای ارسال"
 BTN_LOCAL_TIME = "🕒 ساعت محلی"
 
-_MAIN_ROWS = [
+MAIN_KEYBOARD = ReplyKeyboardMarkup([
     [KeyboardButton(BTN_NEW), KeyboardButton(BTN_SEND_GUIDE)],
-    [KeyboardButton(BTN_PROFILE_HELP), KeyboardButton(BTN_QUOTA)],
-    [KeyboardButton(BTN_SETTINGS), KeyboardButton(BTN_SUBSCRIPTION)],
-    [KeyboardButton(BTN_SUPPORT), KeyboardButton(BTN_EXPERT_PANEL)],
-]
-if WEBAPP_URL.startswith("https://"):
-    _MAIN_ROWS.insert(1, [KeyboardButton(BTN_WEBAPP, web_app=WebAppInfo(url=WEBAPP_URL))])
-
-MAIN_KEYBOARD = ReplyKeyboardMarkup(_MAIN_ROWS, resize_keyboard=True)
+    [KeyboardButton(BTN_SETTINGS)],
+], resize_keyboard=True)
 
 
 def get_webapp_inline_markup():
@@ -308,8 +302,16 @@ async def handle_subscription_command(update: Update, context: ContextTypes.DEFA
     await handle_subscription(update, context)
 
 async def handle_expert_panel_btn(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Handles the Expert Panel button click."""
-    await show_expert_dashboard(update, context)
+    """Handle old reply keyboards while reviewers transition to the web dashboard."""
+    user_id = update.effective_user.id
+    eadl = context.bot_data.get("eadl_manager")
+    if user_id not in ADMIN_USER_IDS and eadl and eadl.is_authorized(user_id):
+        await show_expert_dashboard(update, context)
+        return
+    await update.message.reply_text(
+        "مدیریت EADL در بخش «داوری EADL» داشبورد ادمین قرار دارد.",
+        reply_markup=MAIN_KEYBOARD,
+    )
 
 async def handle_subscription(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Shows user's subscription status."""
