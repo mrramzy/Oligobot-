@@ -2,6 +2,7 @@
 
 import asyncio
 
+from telegram import InlineKeyboardMarkup
 from telegram.constants import ParseMode
 from telegram.error import BadRequest, RetryAfter, TelegramError
 
@@ -25,12 +26,14 @@ async def finish_response(update, message, text, reply_markup):
 
     first, *remaining = [part for part in split_message(text) if part.strip()]
 
+    inline = reply_markup if isinstance(reply_markup, InlineKeyboardMarkup) and not remaining else None
+
     async def edit(mode):
         try:
-            await message.edit_text(first, parse_mode=mode)
+            await message.edit_text(first, parse_mode=mode, reply_markup=inline)
         except RetryAfter as exc:
             await asyncio.sleep(retry_seconds(exc))
-            await message.edit_text(first, parse_mode=mode)
+            await message.edit_text(first, parse_mode=mode, reply_markup=inline)
 
     try:
         await edit(None if remaining else ParseMode.MARKDOWN)
@@ -49,8 +52,8 @@ async def finish_response(update, message, text, reply_markup):
             return
 
     # The first chunk is already visible in the original message.
-    for part in remaining:
-        await update.message.reply_text(part)
+    for i, part in enumerate(remaining):
+        await update.message.reply_text(part, reply_markup=reply_markup if i == len(remaining) - 1 else None)
 
 
 async def stream_response(update, response_stream, validator, citation_manager,

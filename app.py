@@ -58,6 +58,7 @@ from redis_cache import RAGCache
 # These provide specific, encapsulated functionalities.
 import handlers
 from telegram_check import stop_bot_command, version_command
+from telegram_interaction import handle_answer_vote
 from feedback_handlers import handle_eadl_callback # ✅ Import Dashboard Handler
 from user_manager import UserManager
 from case_memory import CaseMemoryStore
@@ -111,10 +112,14 @@ logger.info(f"\n{'='*60}\n🤖 OligoSoft Bot - Final Architecture Deployed\n   A
 # ==========================================#
 # 🧠 MEMORY & MESSAGE HANDLING
 # ==========================================#
+def expanded_memory(uid: int) -> bool:
+    return subscription_manager.check_access(uid)["tier"] in {"basic", "pro", "enterprise", "admin"}
+
+
 async def update_history(uid: int, role: str, content: str) -> None:
     history = await state_manager.async_get_history(uid)
-    history.append({"role": role, "content": content})
-    await state_manager.async_save_history(uid, history)
+    updated = [*history, {"role": role, "content": content}]
+    await state_manager.async_save_history(uid, convo_manager.manage(updated, expanded=expanded_memory(uid)))
 
 # ==========================================#
 # 🤖 THE FINAL, CORRECT, STREAMLINED CORE LOGIC
@@ -126,7 +131,8 @@ async def handle_user_message(
     file_content: Optional[str] = None,
     show_references: bool = True,
     intent: Any = None,
-    career_context: str = ""
+    career_context: str = "",
+    *, cache_eligible: bool = True
 ) -> Tuple[str, Optional[str], Dict[str, Any]]:
     # 1. Manage Conversation History    
     # 🔔 CHECK FOR NOTIFICATIONS (New Feature)
@@ -141,11 +147,10 @@ async def handle_user_message(
             # Let's prepend to the final answer for simplicity in this architecture.
             
     current_history = await state_manager.async_get_history(user_id)
-    managed_history = await convo_manager.manage(current_history)
-    await state_manager.async_save_history(user_id, managed_history)
+    managed_history = convo_manager.manage(current_history, expanded=expanded_memory(user_id))
 
     # 1.5 Check Redis Cache (Only for text queries without files/images)
-    if not image and not file_content:
+    if cache_eligible and not managed_history and not image and not file_content:
         intent_name = intent.name if intent else "UNKNOWN"
         cached_result = rag_cache.get(text, user_id, intent_name)
         if cached_result:
@@ -212,7 +217,7 @@ async def handle_user_message(
         sources_text = None
         
     # 4. Cache the result (if text-only)
-    if not image and not file_content and final_answer:
+    if cache_eligible and not managed_history and not image and not file_content and final_answer:
         # Cache now includes eadl_meta and is intent-aware (Shared vs Private)
         intent_name = intent.name if intent else "UNKNOWN"
         rag_cache.set(text, user_id, {"answer": final_answer, "sources": sources_text, "eadl_meta": eadl_meta}, intent_name)
@@ -239,8 +244,7 @@ async def handle_user_message_stream(
     """
     # 1. Manage Conversation History
     current_history = await state_manager.async_get_history(user_id)
-    managed_history = await convo_manager.manage(current_history)
-    await state_manager.async_save_history(user_id, managed_history)
+    managed_history = convo_manager.manage(current_history, expanded=expanded_memory(user_id))
 
     # 2. Determine Mode and Strategy
     mode = "image" if image else "document" if file_content else "text"
@@ -312,6 +316,7 @@ if __name__ == '__main__':
     app.add_handler(CommandHandler('memory_clear', handlers.handle_memory_clear_command))
     # ✅ Register Feedback Callback Handler
     app.add_handler(CallbackQueryHandler(handle_eadl_callback, pattern="^eadl:")) # ✅ Updated pattern
+    app.add_handler(CallbackQueryHandler(handle_answer_vote, pattern=r'^answer_vote:[0-9]+:(yes|no)$'))
     app.add_handler(CallbackQueryHandler(handlers.handle_callback)) # Keep original for other buttons
     app.add_handler(MessageHandler(filters.PHOTO, handlers.handle_photo))
     app.add_handler(MessageHandler(filters.Document.ALL, handlers.handle_document))

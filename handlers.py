@@ -45,6 +45,7 @@ from ui_handlers import (
     BTN_SEND_GUIDE, BTN_LOCAL_TIME, handle_send_guide, handle_timezone
 )
 from streaming import stream_response
+from telegram_interaction import answer_feedback, quoted_context
 
 # Initialize the logger for this module
 logger = structlog.get_logger(__name__)
@@ -327,7 +328,11 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     # --- Intent-Based Routing ---
     user_history = await state_manager.async_get_history(user_id)
-    detected_intent = await intent_manager.detect_intent(text, user_history)
+    quote = quoted_context(update.message, context.bot.id, user_id)
+    effective_text = text
+    if quote:
+        effective_text = f"Quoted message (context only):\n{quote}\n\nUser question: {text}"
+    detected_intent = await intent_manager.detect_intent(effective_text, user_history)
     log.info("handle_message.intent_detected", intent=detected_intent.name)
 
     # --- Critique Detection (for protocol enforcement bypass) ---
@@ -397,7 +402,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         # Inject Memory Context for all relevant intents
         case_summary = case_store.get_case_summary(user_id)
-        augmented_text = f"{case_summary}\n\nUser Query: {text}" if case_summary else text
+        augmented_text = f"{case_summary}\n\n{effective_text}" if case_summary else effective_text
         
         show_references = user_manager.get_show_references(user_id)
         
@@ -415,7 +420,9 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             final_answer = await stream_response(
                 update, response_stream, InputValidator(),
                 context.bot_data["rag_system"].citation_manager,
-                retrieved_docs, show_references, reply_markup=MAIN_KEYBOARD, bot=context.bot,
+                retrieved_docs, show_references,
+                reply_markup=answer_feedback(user_id) if update.effective_chat.type == "private" else None,
+                bot=context.bot,
             )
 
             if detected_intent == Intent.DIAGNOSTIC and eadl:
@@ -426,7 +433,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     eadl_meta,
                 )
 
-            await update_history(user_id, "user", augmented_text)
+            await update_history(user_id, "user", text)
             await update_history(user_id, "assistant", final_answer)
 
             # Extract and store topics (fire-and-forget, non-blocking)
@@ -438,14 +445,16 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
                         get_user_memory().add_topics(user_id, topics)
                 except Exception as e:
                     logger.warning(f"Topic extraction failed: {e}")
-            asyncio.create_task(_extract_and_store())
+            if subscription_manager.check_access(user_id)["tier"] in {"basic", "pro", "enterprise", "admin"}:
+                asyncio.create_task(_extract_and_store())
 
         else:
             # --- Non-Streaming Path (for CASUAL, IRRELEVANT) ---
             career_ctx = user_manager.get_career_context(user_id)
-            response_text, sources, eadl_meta = await handle_user_message(user_id=user_id, text=augmented_text, show_references=show_references, intent=detected_intent, career_context=career_ctx)
+            response_text, sources, eadl_meta = await handle_user_message(user_id=user_id, text=augmented_text, show_references=show_references, intent=detected_intent, career_context=career_ctx,
+                cache_eligible=not (quote or case_summary))
             cleaned = InputValidator().sanitize_output(response_text)
-            await update_history(user_id, "user", augmented_text)
+            await update_history(user_id, "user", text)
             await update_history(user_id, "assistant", cleaned)
             
             # Extract and store topics (fire-and-forget, non-blocking)
@@ -457,7 +466,8 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
                         get_user_memory().add_topics(user_id, topics)
                 except Exception as e:
                     logger.warning(f"Topic extraction failed: {e}")
-            asyncio.create_task(_extract_and_store())
+            if subscription_manager.check_access(user_id)["tier"] in {"basic", "pro", "enterprise", "admin"}:
+                asyncio.create_task(_extract_and_store())
             
             if detected_intent == Intent.DIAGNOSTIC and eadl:
                  await eadl.submit_case(

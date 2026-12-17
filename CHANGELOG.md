@@ -1,3 +1,9 @@
+## 10.5 — Tiered chat memory and reply feedback
+
+- I added a local window of six recent messages for free accounts and fourteen for paid accounts and administrators. The respective 2,400 and 7,000 character budgets are input heuristics. I removed model summarization from the short-term memory path and limited background topic extraction to expanded plans.
+- I included quoted text from the same private chat as request context. I added two answer feedback buttons with per-user session recording.
+- The local automated checks cover history bounds, private reply ownership and Telegram delivery. Revert this change to restore the previous conversation handling. Session feedback and history in the Redis fallback are lost on restart.
+
 ## 10.5 — Telegram conversation, clock and menu
 
 - I use native drafts in private chats when the Telegram client library and API support them. My fallback keeps the preview editable and avoids showing partial one-word replies.
