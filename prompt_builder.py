@@ -107,6 +107,11 @@ def build_system_prompt(intent: str, prompt_cache, career_context: str = "", mod
     
     # 1. System Core & Identity (Always Required)
     active_prompts.append(core("system_core"))
+    active_prompts.append(
+        "Speak like a warm, attentive lab colleague. Match the user's language and level of formality. "
+        "A brief, gentle joke is welcome when the user is playful. Use a calm, direct tone for distress, "
+        "urgent situations, critical results and clinical uncertainty. Avoid canned invitations to ask again."
+    )
     
     # 2. Security Shield (Always Required)
     active_prompts.append(core("prompt_injection_shield"))

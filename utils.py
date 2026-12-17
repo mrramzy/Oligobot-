@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 import os
 import re
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 from typing import Optional, Union
 
 import pandas as pd
@@ -76,37 +76,35 @@ def escape_markdown_special_chars(text: str) -> str:
 
 
 def get_time_metadata(now: Optional[datetime] = None, tz_name: str = 'Asia/Tehran') -> dict[str, Union[int, str, bool]]:
-    if now is None:
-        try:
-            # ✅ FIX: Always start from UTC to prevent server local time offsets
-            utc_now = datetime.now(timezone.utc)
-            tz = pytz.timezone(tz_name)
-            now = utc_now.astimezone(tz)
-            print(f"🕒 Time Calc: UTC={utc_now.strftime('%H:%M')} -> Tehran={now.strftime('%H:%M')}")
-        except Exception:
-            # Fallback: Manual UTC+3:30 (Iran Standard Time)
-            utc_now = datetime.now(timezone.utc)
-            tehran_offset = timezone(timedelta(hours=3, minutes=30))
-            now = utc_now.astimezone(tehran_offset)
+    now = now or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    try:
+        zone = pytz.timezone(tz_name)
+    except (pytz.UnknownTimeZoneError, TypeError, AttributeError):
+        tz_name = "Asia/Tehran"
+        zone = pytz.timezone(tz_name)
+    now = now.astimezone(zone)
 
     return {
         "hour": now.hour,
         "time_24": now.strftime('%H:%M'),
         "date": now.strftime('%Y-%m-%d'),
         "weekday": now.strftime('%A'),
+        "timezone": tz_name,
         "is_night_shift": 1 <= now.hour < 6
     }
 
 def get_time_prompt_hint(time_meta: dict[str, Union[int, str, bool]], force_now: bool = False) -> str:
-    hour = time_meta["hour"]
-    prefix = "الان" if force_now else ("امروز" if 6 <= hour < 18 else "امشب")
-
-    if time_meta["is_night_shift"]:
-        mode_note = "Night Shift Mode: Be concise, supportive, troubleshooting-oriented."
-    else:
-        mode_note = "Standard Mode: Be educational, structured, and explanatory."
-
-    return f"{prefix} (ساعت {time_meta['time_24']})\n({mode_note})"
+    style = ("It is late locally. Be brief, warm and practical."
+             if time_meta["is_night_shift"] else "Use a natural, professional tone.")
+    return (
+        f"Local clock preference ({time_meta['timezone']}): "
+        f"{time_meta['weekday']} {time_meta['date']} at {time_meta['time_24']}. "
+        f"{style} Use this context when relevant. "
+        "Determine clinical urgency from symptoms, reported findings, and time since onset. "
+        "The hour of day alone does not establish or reduce urgency."
+    )
 
 
 def detect_name_from_text(text: str) -> Optional[str]:

@@ -15,7 +15,7 @@ async def test_finalizes_preview_without_deleting_or_repeating(answer):
     update = SimpleNamespace(message=request)
 
     async def source():
-        yield "ابتدای پاسخ"
+        yield "ابتدای پاسخ و چند واژهٔ بیشتر برای نمایش"
         await asyncio.sleep(0)
         yield "، پایان پاسخ"
 
@@ -23,7 +23,7 @@ async def test_finalizes_preview_without_deleting_or_repeating(answer):
     citations = SimpleNamespace(format_answer_with_citations=lambda **kw: kw["llm_response"])
     result = await stream_response(update, source(), validator, citations, [], True)
     assert result == answer
-    assert request.reply_text.await_args_list[0].args[0].endswith("▌")
+    assert request.reply_text.await_args_list[0].kwargs == {}
     preview.delete.assert_not_awaited()
     final = preview.edit_text.await_args.args[0]
     continuation = "".join(call.args[0] for call in request.reply_text.await_args_list[1:])
@@ -41,7 +41,7 @@ async def test_preview_network_call_does_not_block_model_chunks():
         return preview
 
     async def source():
-        yield "پیش‌نمایش"
+        yield "پیش‌نمایش پاسخ با چند واژهٔ کافی"
         await asyncio.sleep(0)
         yield " و پاسخ کامل"
         finished_reading.set()
@@ -75,3 +75,50 @@ async def test_shutdown_requires_private_admin_and_confirmation(monkeypatch, cha
     context.args = ["confirm"]
     await stop_bot_command(update, context)
     assert calls == (["stop"] if allowed else [])
+
+
+@pytest.mark.asyncio
+async def test_private_draft_delivers_only_final_message():
+    request = SimpleNamespace(reply_text=AsyncMock())
+    bot = SimpleNamespace(send_message_draft=AsyncMock())
+    update = SimpleNamespace(message=request, effective_chat=SimpleNamespace(type="private", id=2),
+                             update_id=123)
+
+    async def source():
+        yield "پاسخ به‌اندازه کافی برای پیش‌نمایش"
+        await asyncio.sleep(0)
+        yield " و انتهای متن"
+
+    result = await stream_response(
+        update, source(), SimpleNamespace(sanitize_output=str),
+        SimpleNamespace(format_answer_with_citations=lambda **kw: kw["llm_response"]),
+        [], True, bot=bot,
+    )
+    bot.send_message_draft.assert_awaited_once()
+    assert bot.send_message_draft.await_args.kwargs["draft_id"] == 123
+    request.reply_text.assert_awaited_once()
+    assert request.reply_text.await_args.args[0] == result
+
+
+@pytest.mark.asyncio
+async def test_unavailable_draft_falls_back_to_preview_without_reply_keyboard():
+    from telegram.error import BadRequest
+
+    preview = SimpleNamespace(edit_text=AsyncMock())
+    incoming = SimpleNamespace(reply_text=AsyncMock(return_value=preview))
+    bot = SimpleNamespace(send_message_draft=AsyncMock(side_effect=BadRequest("Method not found")))
+    update = SimpleNamespace(message=incoming, effective_chat=SimpleNamespace(type="private", id=2))
+
+    async def source():
+        yield "پاسخ به‌اندازه کافی برای پیش‌نمایش"
+        await asyncio.sleep(0)
+        yield " و انتهای متن"
+
+    result = await stream_response(
+        update, source(), SimpleNamespace(sanitize_output=str),
+        SimpleNamespace(format_answer_with_citations=lambda **kw: kw["llm_response"]),
+        [], True, reply_markup=object(), bot=bot,
+    )
+    incoming.reply_text.assert_awaited_once()
+    assert incoming.reply_text.await_args.kwargs == {}
+    assert preview.edit_text.await_args.args == (result,)

@@ -20,12 +20,14 @@ from feedback_handlers import show_expert_dashboard
 logger = structlog.get_logger(__name__)
 
 # ==================== KEYBOARDS ====================
+BTN_SEND_GUIDE = "📎 راهنمای ارسال"
+BTN_LOCAL_TIME = "🕒 ساعت محلی"
+
 _MAIN_ROWS = [
-    [KeyboardButton(BTN_NEW)],
+    [KeyboardButton(BTN_NEW), KeyboardButton(BTN_SEND_GUIDE)],
     [KeyboardButton(BTN_PROFILE_HELP), KeyboardButton(BTN_QUOTA)],
-    [KeyboardButton(BTN_SUBSCRIPTION)],
-    [KeyboardButton(BTN_SETTINGS), KeyboardButton(BTN_SUPPORT)],
-    [KeyboardButton(BTN_EXPERT_PANEL)],
+    [KeyboardButton(BTN_SETTINGS), KeyboardButton(BTN_SUBSCRIPTION)],
+    [KeyboardButton(BTN_SUPPORT), KeyboardButton(BTN_EXPERT_PANEL)],
 ]
 if WEBAPP_URL.startswith("https://"):
     _MAIN_ROWS.insert(1, [KeyboardButton(BTN_WEBAPP, web_app=WebAppInfo(url=WEBAPP_URL))])
@@ -42,10 +44,38 @@ def get_webapp_inline_markup():
 
 SETTINGS_KEYBOARD = ReplyKeyboardMarkup([
     [KeyboardButton(BTN_SET_NAME), KeyboardButton(BTN_CAREER)],
-    [KeyboardButton(BTN_FEEDBACK)],
+    [KeyboardButton(BTN_FEEDBACK), KeyboardButton(BTN_LOCAL_TIME)],
     [KeyboardButton(BTN_WITH_REF), KeyboardButton(BTN_WITHOUT_REF)],
     [KeyboardButton(BTN_BACK)]
 ], resize_keyboard=True)
+
+async def handle_send_guide(update, context):
+    await update.effective_message.reply_text(
+        "سؤال آزمایشگاهی‌ات را همین‌جا بنویس. برای بررسی لام، عکس واضح بفرست و نوع نمونه، "
+        "رنگ‌آمیزی یا بزرگ‌نمایی را اگر می‌دانی در کپشن اضافه کن. برای تفسیر گزارش، "
+        "واحد و محدودهٔ مرجع را هم بفرست و مشخصات هویتی بیمار را بپوشان.",
+        reply_markup=MAIN_KEYBOARD,
+    )
+
+
+async def handle_timezone(update, context):
+    from utils import get_time_metadata
+
+    message = update.effective_message
+    user_id = update.effective_user.id
+    manager = context.bot_data["user_manager"]
+    args = getattr(context, "args", None) or []
+    if args and (len(args) != 1 or not manager.set_timezone(user_id, args[0])):
+        await message.reply_text("این منطقهٔ زمانی شناخته نشد. نمونهٔ درست /timezone Asia/Tehran")
+        return
+    zone = manager.get_timezone(user_id)
+    clock = get_time_metadata(tz_name=zone)
+    await message.reply_text(
+        f"ساعت و تاریخ بر اساس {zone}\n{clock['time_24']} | {clock['date']}\n"
+        "برای تغییر منطقهٔ زمانی می‌تونی مثلاً /timezone Europe/Berlin رو بفرستی.",
+        reply_markup=SETTINGS_KEYBOARD,
+    )
+
 
 # ==================== QUOTA & MEMBERSHIP ====================
 async def get_quota_info(user_id: int, context: ContextTypes.DEFAULT_TYPE) -> str:

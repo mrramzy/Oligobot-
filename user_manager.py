@@ -159,6 +159,18 @@ class UserManager:
                   "personality": "Board-exam level, advanced case studies, challenging clinical scenarios."},
     }
 
+    def get_timezone(self, user_id: int) -> str:
+        return self.data.get(user_id, {}).get("timezone", "Asia/Tehran")
+
+    def set_timezone(self, user_id: int, zone: str) -> bool:
+        if zone not in pytz.common_timezones_set:
+            return False
+        if user_id not in self.data:
+            self.create_user(user_id)
+        self.data[user_id]["timezone"] = zone
+        self.save()
+        return True
+
     def set_career(self, user_id: int, career: str) -> bool:
         if user_id in self.data and career in self.CAREER_OPTIONS:
             self.data[user_id]["career"] = career

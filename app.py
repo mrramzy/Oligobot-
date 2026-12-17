@@ -149,7 +149,7 @@ async def handle_user_message(
         intent_name = intent.name if intent else "UNKNOWN"
         cached_result = rag_cache.get(text, user_id, intent_name)
         if cached_result:
-            smart_log(user_id=user_id, intent="cache_hit", mode="text", time_meta=get_time_metadata(), has_image=False, strategy={"use_rag": False})
+            smart_log(user_id=user_id, intent="cache_hit", mode="text", time_meta=get_time_metadata(tz_name=user_manager.get_timezone(user_id)), has_image=False, strategy={"use_rag": False})
             ans = cached_result.get("answer")
             if intent_name in ["EDUCATIONAL", "CASUAL"] and ans:
                 ans = f"💡 *اتفاقا این سوال پرکاربردی هست و خیلی‌ها می‌پرسن!*\n\n{ans}"
@@ -174,7 +174,7 @@ async def handle_user_message(
         "career_context": career_context
     }
     
-    time_meta: Dict[str, Any] = get_time_metadata()
+    time_meta: Dict[str, Any] = get_time_metadata(tz_name=user_manager.get_timezone(user_id))
     metadata: Dict[str, Any] = {"time_meta": time_meta}
 
     smart_log(
@@ -257,7 +257,7 @@ async def handle_user_message_stream(
         "career_context": career_context
     }
     
-    time_meta: Dict[str, Any] = get_time_metadata()
+    time_meta: Dict[str, Any] = get_time_metadata(tz_name=user_manager.get_timezone(user_id))
     metadata: Dict[str, Any] = {"time_meta": time_meta}
 
     # 3. Call the streaming RAG System (Protected by Semaphore)
@@ -302,6 +302,7 @@ if __name__ == '__main__':
     app.add_handler(CommandHandler('start', handlers.start))
     app.add_handler(CommandHandler('test105', version_command))
     app.add_handler(CommandHandler('stopbot', stop_bot_command))
+    app.add_handler(CommandHandler('timezone', handlers.handle_timezone))
     app.add_handler(CommandHandler('webapp', handlers.handle_webapp_command))
     app.add_handler(CommandHandler('new', handlers.handle_new_command))
     app.add_handler(CommandHandler('setname', handlers.handle_setname_command))

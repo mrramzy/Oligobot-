@@ -1,3 +1,10 @@
+## 10.5 — Telegram conversation, clock and menu
+
+- I use native drafts in private chats when the Telegram client library and API support them. My fallback keeps the preview editable and avoids showing partial one-word replies.
+- I added a saved time-zone preference, the local date and time in the response context, and instructions to assess urgency from clinical findings and onset.
+- I paired the frequently used buttons and added submission instructions and the local clock to the Telegram menu. I also adjusted tone guidance for conversational and clinical replies.
+- I verified 88 tests in the lightweight environment. Live rendering and tone still need a fresh chat test. Revert this commit to restore the previous experience. Existing profiles can continue to use their default time zone.
+
 ## 10.5 — Telegram streaming and Windows controls
 
 - I fixed diagnostic streaming so Telegram edits the existing preview when the response completes and sends only the remaining parts of a long answer. Provider network reads and rate-limited preview edits run independently.

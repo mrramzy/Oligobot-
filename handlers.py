@@ -41,7 +41,8 @@ from ui_handlers import (
     handle_new_command, handle_setname_command, handle_feedback_command,
     handle_subscription_command, handle_expert_panel_btn, handle_subscription,
     handle_career, handle_career_on, handle_career_off, handle_career_select, handle_career_choice,
-    CAREER_BTN_MAP, MAIN_KEYBOARD, SETTINGS_KEYBOARD, CAREER_KEYBOARD, get_webapp_inline_markup
+    CAREER_BTN_MAP, MAIN_KEYBOARD, SETTINGS_KEYBOARD, CAREER_KEYBOARD, get_webapp_inline_markup,
+    BTN_SEND_GUIDE, BTN_LOCAL_TIME, handle_send_guide, handle_timezone
 )
 from streaming import stream_response
 
@@ -138,6 +139,8 @@ async def handle_memory_clear_command(update: Update, context: ContextTypes.DEFA
     await update.message.reply_text("🗑️ **حافظه مکالمات پاک شد.**\nاز این پس موضوعات جدید را یاد خواهم گرفت.", parse_mode=ParseMode.MARKDOWN, reply_markup=MAIN_KEYBOARD)
 
 BUTTON_HANDLERS = {
+    BTN_SEND_GUIDE: handle_send_guide,
+    BTN_LOCAL_TIME: handle_timezone,
     BTN_NEW: handle_new_chat,
     BTN_PROFILE_HELP: handle_profile_help,
     BTN_QUOTA: handle_quota,
@@ -412,7 +415,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             final_answer = await stream_response(
                 update, response_stream, InputValidator(),
                 context.bot_data["rag_system"].citation_manager,
-                retrieved_docs, show_references, reply_markup=MAIN_KEYBOARD,
+                retrieved_docs, show_references, reply_markup=MAIN_KEYBOARD, bot=context.bot,
             )
 
             if detected_intent == Intent.DIAGNOSTIC and eadl:

@@ -8,7 +8,8 @@ from telegram.error import BadRequest, RetryAfter, TelegramError
 from completion_guard import UNAVAILABLE
 from telegram_delivery import send_smart_message, split_message
 
-EDIT_INTERVAL = 0.8
+EDIT_INTERVAL = 0.7
+MIN_PREVIEW_CHARS = 24
 PREVIEW_LIMIT = 3800
 
 
@@ -53,7 +54,7 @@ async def finish_response(update, message, text, reply_markup):
 
 
 async def stream_response(update, response_stream, validator, citation_manager,
-                          retrieved_docs, show_references, reply_markup=None):
+                          retrieved_docs, show_references, reply_markup=None, bot=None):
     """Receive model chunks while Telegram edits are in flight."""
     chunks = []
     preview = ""
@@ -63,12 +64,23 @@ async def stream_response(update, response_stream, validator, citation_manager,
     pending = None
     next_edit = 0.0
     loop = asyncio.get_running_loop()
+    chat = getattr(update, "effective_chat", None)
+    draft = getattr(bot, "send_message_draft", None) if chat and chat.type == "private" else None
+    draft_id = (getattr(update, "update_id", 0) or 0) % (2**31 - 1) or 1
 
     async def show(frame):
-        nonlocal message, last_preview, next_edit
+        nonlocal draft, message, last_preview, next_edit
         try:
+            if draft is not None:
+                try:
+                    await draft(chat_id=chat.id, draft_id=draft_id, text=frame)
+                    last_preview = frame
+                    return
+                except BadRequest:
+                    # Older API servers can reject drafts. Keep the fallback editable.
+                    draft = None
             if message is None:
-                message = await update.message.reply_text(frame, reply_markup=reply_markup)
+                message = await update.message.reply_text(frame)
             else:
                 await message.edit_text(frame)
             last_preview = frame
@@ -88,9 +100,9 @@ async def stream_response(update, response_stream, validator, citation_manager,
                 preview_size += len(portion.encode("utf-16-le")) // 2
                 if len(portion) < len(chunk) or budget == 1:
                     preview_size = PREVIEW_LIMIT
-            frame = preview.rstrip() + " ▌"
+            frame = preview.rstrip()
             now = loop.time()
-            if (preview.strip() and frame != last_preview and now >= next_edit
+            if (len(frame) >= MIN_PREVIEW_CHARS and frame != last_preview and now >= next_edit
                     and (pending is None or pending.done())):
                 next_edit = now + EDIT_INTERVAL
                 pending = asyncio.create_task(show(frame))
