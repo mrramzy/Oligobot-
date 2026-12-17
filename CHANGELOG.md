@@ -1,3 +1,8 @@
+## 10.5 — Abnormal morphology audit queued
+
+- I recorded the next visual RAG task in the main checklist. I will compare caption retrieval with visual and textual evidence on independently reviewed normal, reactive, abnormal and leukemia-suspicious morphology.
+- This update records scope and acceptance criteria. Revert the documentation commit to remove the checklist entry.
+
 ## 10.5 — Telegram experience corrections
 
 - I removed new chat EADL and feedback controls. Old EADL callbacks now direct users to the dashboard. Telegram client reactions remain available under the chat settings.
