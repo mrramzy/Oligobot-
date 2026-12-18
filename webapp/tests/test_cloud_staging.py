@@ -12,7 +12,13 @@ def test_preview_health():
 def test_real_public_frontend_and_csp():
     r = client.get("/")
     assert r.status_code == 200
-    assert "Cloud Staging" in r.text
+    assert "Cloud staging" in r.text
+    assert "میز پژوهش آزمایشگاهی" in r.text
+    assert "disabled rows" in r.text
+    assert "cdn.jsdelivr" not in r.text
+    assert "unsafe-eval" not in r.headers["Content-Security-Policy"]
+    assert client.get("/css/staging.css").status_code == 200
+    assert client.get("/cloud-preview.js").status_code == 200
     assert "/cloud-preview.js" in r.text
     assert "worker-src 'none'" in r.headers["Content-Security-Policy"]
     assert client.get("/css/main.css").status_code == 200

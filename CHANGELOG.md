@@ -1,3 +1,9 @@
+## 10.5 — Cloud staging clinical workspace (ODS candidate)
+
+- Replaced the broken staging-only chat shell with a self-contained RTL clinical workbench, independent sidebar and detail panel, domain context, read-only evidence/EADL, display settings, and responsive layout. Existing production frontend and clinical contracts are unchanged.
+- Removed CDN and unsafe script CSP permissions from staging. No data entry, uploads, medical inference, accounts, or payments enabled. Provisional ODS palette; domain choices are navigation prototypes, not active engine routing.
+- Backup verified; 22 browser checks and 3 staging API checks passed. Roll back via previous Enzonic deployment f77f039 or revert this change on the staging branch only. Clinical integration and owner design acceptance remain open.
+
 ## 10.5 — Multi-query evidence fusion
 
 - Shared text, document and vision retrieval now fuses distinct query result rankings with RRF and retains separate citation locations for matching text. A failed query contributes no candidates.
