@@ -19,7 +19,8 @@ def test_real_public_frontend_and_csp():
     assert "unsafe-eval" not in r.headers["Content-Security-Policy"]
     assert client.get("/css/staging.css").status_code == 200
     assert client.get("/cloud-preview.js").status_code == 200
-    assert "/cloud-preview.js" in r.text
+    assert "/js/staging.js?v=2" in r.text
+    assert client.get("/js/staging.js?v=2").status_code == 200
     assert "worker-src 'none'" in r.headers["Content-Security-Policy"]
     assert client.get("/css/main.css").status_code == 200
     assert client.get("/js/app.js").status_code == 200
