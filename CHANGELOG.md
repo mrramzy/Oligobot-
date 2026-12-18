@@ -1,3 +1,9 @@
+## 10.5 — Bilingual public chat and attachment preview
+
+- Removed expert review navigation from public conversation; generic professional-access request draft exists only in Settings. No role grants or delivery backend yet.
+- Replaced blue placeholder icon in chat with typographic OLIGOSOFT wordmark pending original approved artwork. Persian/English direction and six appearance choices. Files and raster images can be selected, removed and added to local chat; no upload to server or clinical engine, no persistence.
+- Verified 82 regression tests, 24 browser checks, successful SitePlenty review validation. Backup verified. Rollback to a118a4b (same UI as d375fb6); original logo master and authenticated backend remain open.
+
 ## 10.5 — Chat-first public staging UI
 
 - Reworked staging into a responsive RTL conversation workspace, session history, new chat, composer, optional evidence/EADL drawer, and dark mode using the existing OligoBot mark. Demo replies are explicitly nonclinical and local only; no upload, authentication, engine or persistence is enabled.

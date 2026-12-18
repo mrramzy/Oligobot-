@@ -14,13 +14,16 @@ def test_real_public_frontend_and_csp():
     assert r.status_code == 200
     assert "دستیار آزمایشگاهی" in r.text
     assert "هیچ پیامی به سرور یا مدل ارسال نمی‌شود." in r.text
-    assert "id=\"send\" type=\"button\" class=\"send\" disabled" in r.text
+    assert "id=\"send\" class=\"send\" type=\"button\" disabled" in r.text
+    assert "EADL" not in r.text
     assert "cdn.jsdelivr" not in r.text
+    assert 'id="file" type="file"' in r.text
+    assert 'id="language"' in r.text
     assert "unsafe-eval" not in r.headers["Content-Security-Policy"]
-    assert client.get("/css/chat-staging.css?v=3").status_code == 200
+    assert client.get("/css/chat-public.css?v=4").status_code == 200
     assert client.get("/cloud-preview.js").status_code == 200
-    assert "/js/chat-staging.js?v=3" in r.text
-    assert client.get("/js/chat-staging.js?v=3").status_code == 200
+    assert "/js/chat-public.js?v=4" in r.text
+    assert client.get("/js/chat-public.js?v=4").status_code == 200
     assert "worker-src 'none'" in r.headers["Content-Security-Policy"]
     assert client.get("/css/main.css").status_code == 200
     assert client.get("/js/app.js").status_code == 200
