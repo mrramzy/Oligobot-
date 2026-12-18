@@ -1,3 +1,9 @@
+## 10.5 — Chat-first public staging UI
+
+- Reworked staging into a responsive RTL conversation workspace, session history, new chat, composer, optional evidence/EADL drawer, and dark mode using the existing OligoBot mark. Demo replies are explicitly nonclinical and local only; no upload, authentication, engine or persistence is enabled.
+- SitePlenty review prototype validated. Backup verified; 82 regression tests and 18 local browser checks passed. Desktop/mobile screenshots saved in Vault. Rollback: previous staging deployment dd72c8c.
+- Domain connection pending Yunamo sign-in and DNS verification. Main branch and private source unchanged.
+
 ## 10.5 — Cloud staging clinical workspace (ODS candidate)
 
 - Replaced the broken staging-only chat shell with a self-contained RTL clinical workbench, independent sidebar and detail panel, domain context, read-only evidence/EADL, display settings, and responsive layout. Existing production frontend and clinical contracts are unchanged.

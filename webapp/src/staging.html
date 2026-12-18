@@ -1,60 +1,25 @@
-<!doctype html>
-<html lang="fa" dir="rtl" data-theme="light">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0858a5">
-<title>OligoBot | محیط پژوهش آزمایشگاهی</title>
-<link rel="icon" href="/icons/icon-192.png"><link rel="stylesheet" href="/css/staging.css?v=2">
-<script defer src="/js/staging.js?v=2"></script>
-</head>
-<body>
-<a class="skip" href="#workspace">رفتن به محیط کار</a>
-<div class="shell">
-<aside class="rail" id="rail" aria-label="ناوبری اصلی">
-  <div class="brand"><img src="/icons/icon-192.png" width="39" height="39" alt=""><div><strong dir="ltr">OLIGOBOT</strong><span dir="ltr">OLIGOSOFT</span></div></div>
-  <div class="rail-section">محیط کار</div>
-  <nav aria-label="بخش‌ها">
-    <button data-page="workspace" aria-current="page"><span class="nav-mark">▦</span> میز پژوهش</button>
-    <button data-page="history"><span class="nav-mark">◷</span> تاریخچه</button>
-    <button data-page="favorites"><span class="nav-mark">☆</span> نشان‌شده‌ها</button>
-    <button data-page="references"><span class="nav-mark">▤</span> منابع علمی</button>
-    <button data-page="eadl"><span class="nav-mark">◇</span> ارزیابی تخصصی</button>
-  </nav>
-  <div class="rail-section secondary-label">سامانه</div>
-  <nav aria-label="سامانه"><button data-page="settings"><span class="nav-mark">⚙</span> تنظیمات نمایش</button><button data-page="status"><span class="nav-mark">◉</span> وضعیت سرویس</button></nav>
-  <div class="rail-bottom"><div class="rail-status"><i></i><span>محیط آزمایشی</span></div><small dir="ltr">WEB · v10.5.0</small></div>
+<!doctype html><html lang="fa" dir="rtl" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>OligoBot | دستیار آزمایشگاهی</title><link rel="icon" href="/icons/icon-192.png"><link rel="stylesheet" href="/css/chat-staging.css?v=3"><script defer src="/js/chat-staging.js?v=3"></script></head><body><div class="app">
+<aside class="sidebar" id="sidebar" aria-label="گفتگوها">
+  <div class="brand"><img src="/icons/icon-192.png" alt="" width="35" height="35"><div><strong dir="ltr">OligoBot</strong><small dir="ltr">by Oligosoft</small></div><button id="sidebar-close" class="icon mobile" aria-label="بستن منو">×</button></div>
+  <button id="new-chat" class="new-chat"><span>＋</span> گفتگوی جدید</button>
+  <nav class="nav"><button id="history-toggle" aria-expanded="true"><span>◷</span> گفتگوهای این نشست <span class="chevron">⌄</span></button><div id="history" class="history"></div><button id="open-evidence"><span>▤</span> شواهد و منابع</button><button id="open-eadl"><span>◇</span> بررسی کارشناسی EADL</button></nav>
+  <div class="sidebar-bottom"><a href="/api/v1/health" target="_blank" rel="noopener"><span class="status-dot"></span> وضعیت سرور</a><button id="theme"><span>◐</span> تغییر پوسته</button><div class="session"><div class="avatar">O</div><div><strong>محیط آزمایشی</strong><small>بدون ورود و ذخیره اطلاعات</small></div></div></div>
 </aside>
-<main id="workspace" class="main" tabindex="-1">
-  <header class="topbar"><div class="breadcrumbs"><button id="menu" class="icon-btn mobile-only" aria-label="نمایش منو" aria-expanded="false" aria-controls="rail">☰</button><span>OligoBot</span><span class="crumb-sep">/</span><strong id="crumb">میز پژوهش</strong></div><div class="top-actions"><a class="status-link" href="/api/v1/health" target="_blank" rel="noopener"><span class="dot"></span> وضعیت سرور</a><button id="theme" class="icon-btn" aria-label="تغییر پوسته" aria-pressed="false">◐</button><button id="inspect" class="outline-btn" aria-controls="inspector" aria-expanded="true">جزئیات <span>‹</span></button></div></header>
-  <div class="preview-notice" role="status"><strong>نسخه آزمایشی</strong><span>پردازش بالینی، ارسال اطلاعات و ورود کاربر هنوز فعال نیست.</span></div>
-  <div class="work-area" id="work-area">
-    <section class="content" id="content" aria-labelledby="page-title">
-      <div class="page-heading"><div><h1 id="page-title">میز پژوهش آزمایشگاهی</h1><p class="page-description">حوزه تخصصی را انتخاب کنید و محیط بررسی شواهد را مرور کنید.</p></div></div>
-      <div class="section-header"><h2>حوزه‌های تخصصی</h2><span>انتخاب حوزه</span></div>
-      <div class="domain-list" id="domains" role="group" aria-label="حوزه‌های تخصصی">
-        <button class="domain selected" data-domain="hematology" aria-pressed="true"><span class="domain-code" dir="ltr">HEM</span><span class="domain-text"><strong>هماتولوژی</strong><small>خون‌شناسی، CBC و مورفولوژی</small></span><span class="arrow">‹</span></button>
-        <button class="domain" data-domain="chemistry" aria-pressed="false"><span class="domain-code" dir="ltr">CHEM</span><span class="domain-text"><strong>بیوشیمی بالینی</strong><small>متابولیت‌ها، آنزیم‌ها و الکترولیت‌ها</small></span><span class="arrow">‹</span></button>
-        <button class="domain" data-domain="urine" aria-pressed="false"><span class="domain-code" dir="ltr">UA</span><span class="domain-text"><strong>آنالیز ادرار</strong><small>آزمایش شیمیایی و رسوب ادرار</small></span><span class="arrow">‹</span></button>
-        <button class="domain" data-domain="micro" aria-pressed="false"><span class="domain-code" dir="ltr">MIC</span><span class="domain-text"><strong>میکروب‌شناسی</strong><small>باکتری‌شناسی و شناسایی عوامل عفونی</small></span><span class="arrow">‹</span></button>
+<main class="main">
+  <header class="header"><div class="header-brand"><button id="menu" class="icon mobile" aria-label="باز کردن منو" aria-expanded="false">☰</button><div><strong>دستیار آزمایشگاهی</strong><small>گفتگوی پژوهشی · OligoBot</small></div></div><div class="header-actions"><label class="domain-label" for="domain">حوزه</label><select id="domain" aria-label="حوزه تخصصی"><option value="auto">تشخیص خودکار</option><option value="hem">هماتولوژی</option><option value="chem">بیوشیمی بالینی</option><option value="ua">آنالیز ادرار</option><option value="micro">میکروب‌شناسی</option></select><button id="details" class="outline" aria-expanded="false" aria-controls="drawer">منابع <span>▤</span></button></div></header>
+  <div class="notice"><strong>نسخه آزمایشی رابط</strong><span>پاسخ علمی و ارسال داده فعال نیست. فقط با متن ساختگی آزمایش کنید.</span></div>
+  <div class="workspace" id="workspace">
+    <section class="conversation">
+      <div id="thread" class="thread" role="log" aria-live="polite" aria-label="گفتگو">
+        <div class="welcome" id="welcome"><img src="/icons/icon-192.png" width="50" height="50" alt=""><h1>امروز روی چه موضوعی کار می‌کنیم؟</h1><p>پرسش آزمایشگاهی، مرور شواهد و ارزیابی علمی در یک گفتگو.</p><div class="suggestions" aria-label="نمونه پرسش‌ها">
+        <button data-example="نمونه: ساختار گزارش CBC"><span class="example-icon">HEM</span><span><strong>مرور گزارش CBC</strong><small>نمونه گفتگوی هماتولوژی</small></span><span class="go">‹</span></button>
+        <button data-example="نمونه: مرور فرایند اعتبارسنجی یک ارجاع"><span class="example-icon">REF</span><span><strong>بررسی شواهد و ارجاعات</strong><small>نمونه فرایند پژوهشی</small></span><span class="go">‹</span></button>
+        <button data-example="نمونه: مسیر بررسی تصویر لام بدون فایل"><span class="example-icon">IMG</span><span><strong>تحلیل تصویر لام</strong><small>مرور مسیر تحلیل تصویری</small></span><span class="go">‹</span></button>
+        <button data-example="نمونه: بررسی گردش داوری EADL"><span class="example-icon">EADL</span><span><strong>ارزیابی کارشناسی</strong><small>نمونه گردش بررسی شواهد</small></span><span class="go">‹</span></button>
+        </div></div><div id="messages" class="messages"></div>
       </div>
-      <div class="section-header research-heading"><h2>بررسی علمی</h2><span id="active-domain-label">هماتولوژی</span></div>
-      <div class="research-card">
-        <div class="research-top"><div><h3>پرسش پژوهشی</h3><p>در نسخه عملیاتی، سؤال و شواهد بازیابی‌شده در این بخش بررسی خواهند شد.</p></div><span class="state-tag">غیرفعال</span></div>
-        <label for="message-input">متن پرسش</label><textarea id="message-input" disabled rows="3" placeholder="ارسال پرسش در این محیط غیرفعال است"></textarea>
-        <div class="research-actions"><span>از ورود اطلاعات بیمار خودداری کنید.</span><button disabled>بررسی شواهد</button></div>
-      </div>
+      <div class="composer-area"><div class="composer"><label for="prompt" class="sr-only">متن آزمایشی گفتگو</label><textarea id="prompt" maxlength="600" rows="2" placeholder="یک متن آزمایشی بنویسید..."></textarea><div class="composer-tools"><div><button id="attachment" class="tool" type="button" aria-label="وضعیت پیوست">＋ پیوست</button><span class="local-label">فقط همین نشست</span></div><button id="send" type="button" class="send" disabled>ارسال <span>↑</span></button></div></div><div class="composer-note" id="feedback" role="status">هیچ پیامی به سرور یا مدل ارسال نمی‌شود.</div></div>
     </section>
-    <aside class="inspector" id="inspector" aria-label="جزئیات علمی">
-      <div class="inspector-header"><strong>جزئیات بررسی</strong><button class="icon-btn" id="close-inspector" aria-label="بستن جزئیات">×</button></div>
-      <div class="tabs" role="tablist" aria-label="جزئیات"><button id="tab-evidence" role="tab" aria-selected="true" aria-controls="detail-panel" data-tab="evidence">شواهد</button><button id="tab-eadl" role="tab" aria-selected="false" aria-controls="detail-panel" data-tab="eadl" tabindex="-1">EADL</button></div>
-      <div class="inspector-body" id="detail-panel" role="tabpanel" aria-labelledby="tab-evidence">
-        <p class="overline">حوزه انتخابی</p><h2 id="selected-domain">هماتولوژی</h2><p id="domain-description">خون‌شناسی، CBC و مورفولوژی</p>
-        <hr><p class="overline">وضعیت منابع</p><div class="empty-detail"><span class="document-icon">▤</span><strong>شواهدی بازیابی نشده است</strong><p>موتور بازیابی علمی در این نسخه به سرویس بالینی متصل نیست.</p></div>
-        <dl class="definition"><div><dt>منابع علمی</dt><dd>متصل نیست</dd></div><div><dt>ارزیابی شواهد</dt><dd>غیرفعال</dd></div></dl>
-      </div>
-    </aside>
+    <aside id="drawer" class="drawer" hidden aria-label="جزئیات علمی"><div class="drawer-head"><strong>جزئیات گفتگو</strong><button id="close-drawer" class="icon" aria-label="بستن جزئیات">×</button></div><div class="tabs" role="tablist"><button id="tab-ref" data-tab="ref" role="tab" aria-selected="true">شواهد</button><button id="tab-eadl" data-tab="eadl" role="tab" aria-selected="false">EADL</button></div><div id="drawer-content" class="drawer-content" role="tabpanel" aria-labelledby="tab-ref"></div></aside>
   </div>
-  <footer class="footer"><span>Oligosoft · محیط آزمون رابط کاربری</span><span dir="ltr">Cloud staging</span></footer>
-</main>
-</div>
-</body></html>
+</main></div></body></html>
