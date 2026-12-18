@@ -225,3 +225,9 @@ python -m benchmark.visual /private/query/train /private/index/cells-v1.npz --pe
 ### پشتیبان و بازگشت
 
 پیش از تغییر، از پوشهٔ پروژه `python scripts/backup.py` را اجرا و در پوشهٔ خروجی `sha256sum -c SHA256SUMS` را بررسی کنید. آرشیو محلی می‌تواند شامل تنظیمات و داده‌های خصوصی باشد. آن را منتشر نکنید. منابع خارج از پوشه و فایل‌های اصلی سرویس ابری جداگانه نگهداری می‌شوند. برای بازگشت کد به وضعیت پیش از این مرحله، شاخهٔ `backup/pre-10.5-252d818` را در محیط جدا بررسی کنید. برای بازیابی داده، سرویس‌ها را متوقف و آرشیو متناظر را ابتدا در محل جدا باز کنید. پیش از جایگزینی، رکوردهای جدید را حفظ کنید.
+
+## Cloud staging (public preview, 2026-12-18)
+
+- Added a separate lightweight FastAPI entry point at webapp/main.py exposing the public web UI and health, with other API routes disabled. No changes to the established application runtime.
+- Verified private backup and 82 automated regression tests including three staging tests on the public branch. Clinical services, auth, payments, inference and uploads are deliberately disabled. No clinical readiness claim.
+- Rollback: remove the isolated staging deployment or revert the staging commit; no data migration. See webapp/CLOUD_STAGING.md.
